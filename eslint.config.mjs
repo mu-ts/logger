@@ -28,8 +28,7 @@ export default tseslint.config(
       '.nyc_output/**',
       'lib/**',
       '.build/**',
-      'spec/**/*.js',
-      '.eslintrc.yml',
+      'spec/**',
       'eslint.config.mjs',
     ],
   },
@@ -120,14 +119,10 @@ export default tseslint.config(
     },
   },
   {
-    files: [
-      'spec/**/*.ts',
-      'vitest.config.ts',
-    ],
+    files: ['vitest.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
-      'sonarjs/assertions-in-tests': 'off',
     },
   },
 );
