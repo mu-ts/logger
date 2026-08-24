@@ -1,5 +1,5 @@
-import { LoggerFactory, LoggerConfig, Logger } from '../../src';
 import { MockLogger } from './MockLogger';
+import { Logger, LoggerConfig, LoggerFactory } from '../../src';
 
 export class MockLoggerFactory implements LoggerFactory {
   private logger: Logger;

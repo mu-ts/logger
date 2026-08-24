@@ -1,4 +1,4 @@
-export interface ToRedact { fieldName?: string, value?: unknown }
+export interface ToRedact { fieldName?: string; value?: unknown }
 
 /**
  * When implemented and provided to the LoggerService, will wrap around

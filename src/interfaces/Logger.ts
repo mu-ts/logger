@@ -1,5 +1,5 @@
-import { LogLevelString } from './LogLevelString';
 import { LoggerConfig } from './LoggerConfig';
+import { LogLevelString } from './LogLevelString';
 
 /**
  * Each logger instance should be created via the LoggerService using 'named'. The value

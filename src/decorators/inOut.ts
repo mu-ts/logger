@@ -12,14 +12,14 @@ import { Logger, LoggerConfig, LoggerService, LogLevelString } from '../index';
  * @param config of this inOut logging statement.
  */
 export function inOut(config?: { atLevel?: LogLevelString }) {
-  return (target: any, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
+  return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;
     const atLevel: LogLevelString = (config ? config.atLevel : undefined) || 'debug';
     const logConfig: LoggerConfig = { name: `${parent}.inOut` };
     const decoratorLogger: Logger = LoggerService.named(logConfig);
-    const method = descriptor.value;
+    const method = descriptor.value as (...args: unknown[]) => unknown;
 
-    descriptor.value = function (...args: any[]) {
+    descriptor.value = function (...args: unknown[]) {
       decoratorLogger.log(atLevel, {
         func: `${String(propertyKey)}()`,
         clazz: parent,
@@ -37,16 +37,16 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
           result,
         });
 
-        const newPromise: Promise<any> = new Promise((resolve, reject) => {
-          (result as Promise<unknown>).then((resolvedValue: any) => {
-              decoratorLogger.log(atLevel, {
-                func: `${String(propertyKey)}()`,
-                clazz: parent,
-                msg: 'inOut <--',
-                result: resolvedValue,
-              });
-              resolve(resolvedValue);
-            })
+        const newPromise: Promise<unknown> = new Promise((resolve, reject) => {
+          (result as Promise<unknown>).then((resolvedValue: unknown) => {
+            decoratorLogger.log(atLevel, {
+              func: `${String(propertyKey)}()`,
+              clazz: parent,
+              msg: 'inOut <--',
+              result: resolvedValue,
+            });
+            resolve(resolvedValue);
+          })
             .catch(reject);
         });
 

@@ -1,5 +1,5 @@
-import 'mocha';
-import { expect } from 'chai';
+import { beforeEach, describe, expect, it } from 'vitest';
+
 import { SensitiveNameLoggerFilter } from '../../src';
 
 describe('SensitiveNameLoggerFilter', () => {
@@ -17,12 +17,12 @@ describe('SensitiveNameLoggerFilter', () => {
       'bank-account',
       'card',
       'password',
-      'secret'
+      'secret',
     ];
 
-    dangerousFieldNames.forEach(fieldName => {
+    dangerousFieldNames.forEach((fieldName) => {
       const result = filter.redact({ fieldName, value: 'anything' });
-      expect(result).to.equal('>>> REDACTED <<<');
+      expect(result).toBe('>>> REDACTED <<<');
     });
   });
 
@@ -30,18 +30,18 @@ describe('SensitiveNameLoggerFilter', () => {
     const safeFieldNames = [
       'username',
       'email',
-      'phone'
+      'phone',
     ];
 
-    safeFieldNames.forEach(fieldName => {
+    safeFieldNames.forEach((fieldName) => {
       const result = filter.redact({ fieldName, value: 'anything' });
-      expect(result).to.equal('anything');
+      expect(result).toBe('anything');
     });
   });
 
   it('should be case-insensitive when redacting dangerous field names', () => {
     const fieldName = 'Account Number';
     const result = filter.redact({ fieldName, value: 'anything' });
-    expect(result).to.equal('>>> REDACTED <<<');
+    expect(result).toBe('>>> REDACTED <<<');
   });
 });

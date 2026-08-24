@@ -1,6 +1,6 @@
-import 'mocha';
-import { expect } from 'chai';
-import { LogLevelString, Logger } from '../../src';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { type LogLevelString, type Logger } from '../../src';
 import { ConsoleLoggerFactory } from '../../src/console/ConsoleLoggerFactory';
 
 describe('ConsoleLoggerFactory', () => {
@@ -13,7 +13,7 @@ describe('ConsoleLoggerFactory', () => {
   describe('newLogger', () => {
     const newLogger = (level?: LogLevelString) => {
       const logger: Logger = mockLoggerFactory.newLogger({ name: 'test', level });
-      expect(logger).to.not.undefined;
+      expect(logger).toBeDefined();
     };
 
     it('accepts name only', () => newLogger());
@@ -25,9 +25,8 @@ describe('ConsoleLoggerFactory', () => {
     it('accepts name and fatal level', () => newLogger('fatal'));
 
     it('fails with no name', () => {
-      expect(() => mockLoggerFactory.newLogger({})).to.throw(
-        Error,
-        'Name must be provided in options, when calling newLogger().'
+      expect(() => mockLoggerFactory.newLogger({})).toThrow(
+        'Name must be provided in options, when calling newLogger().',
       );
     });
   });

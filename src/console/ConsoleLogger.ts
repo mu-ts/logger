@@ -4,7 +4,7 @@ import { LoggerStatement } from '../interfaces/LoggerStatement';
 
 export class ConsoleLogger implements Logger {
   private _level: LogLevelString;
-  
+
   private readonly name: string;
 
   private readonly adornments?: Record<string, string>;
@@ -12,7 +12,7 @@ export class ConsoleLogger implements Logger {
   constructor(
     { name, level = 'info', adornments }: LoggerConfig,
     private readonly loggerFactory: LoggerFactory,
-    private readonly filters?: LoggerFilter[]
+    private readonly filters?: LoggerFilter[],
   ) {
     if (!name) throw new Error('Name must be provided in the options for a new ConsoleLogger.');
     this.name = name;
@@ -142,7 +142,6 @@ export class ConsoleLogger implements Logger {
     const statement: LoggerStatement = params
       .filter((param: unknown) => param !== undefined)
       .reduce((accumulator: LoggerStatement, param: unknown): LoggerStatement => {
-
         if (!accumulator.at) accumulator.at = new Date();
 
         if (!accumulator.clazz) {
@@ -207,7 +206,10 @@ export class ConsoleLogger implements Logger {
      * meaningless interface.
      */
     if (this.adornments) {
-      Object.keys(this.adornments).forEach((key: string) => ((statement as any)[key] = this.adornments?.[key]));
+      const adorned: LoggerStatement & Record<string, string> = statement as LoggerStatement & Record<string, string>;
+      for (const key of Object.keys(this.adornments)) {
+        adorned[key] = this.adornments[key];
+      }
     }
 
     if (statement.data || statement.msg) {
@@ -236,12 +238,12 @@ export class ConsoleLogger implements Logger {
   private serialize<T>(object: T): string {
     const serialized: string = JSON.stringify(
       object,
-      (name: string, value: any) => {
+      (name: string, value: unknown): unknown => {
         if (!this.filters) return value;
         if (typeof value === 'object'
-            || (typeof value !== 'string' && typeof value !== 'number')) return value;
+          || (typeof value !== 'string' && typeof value !== 'number')) return value;
 
-        let newValue: any = value;
+        let newValue: unknown = value;
         for (const filter of this.filters) {
           if (String(newValue).includes('REDACTED')) return newValue;
           /* Filter out redacted fields. */

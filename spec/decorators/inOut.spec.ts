@@ -1,13 +1,19 @@
-import 'mocha';
-import { expect } from 'chai';
-import { inOut, LogLevelString, LoggerService } from '../../src';
+import { describe, expect, it } from 'vitest';
+
+import { inOut, LoggerService, type LogLevelString } from '../../src';
+import { MockLogger } from '../mock/MockLogger';
 import { MockLoggerFactory } from '../mock/MockLoggerFactory';
 import { MockLoggerStatement } from '../mock/MockLoggerStatement';
-import { MockLogger } from '../mock/MockLogger';
 
 describe('@inOut', () => {
   const loggerFactory: MockLoggerFactory = new MockLoggerFactory();
   LoggerService.setLoggerFactory(loggerFactory);
+
+  type MethodDecoratorFn = (
+    target: object,
+    propertyKey: string,
+    descriptor: PropertyDescriptor | undefined,
+  ) => PropertyDescriptor;
 
   class TestClass {
     constructor() {}
@@ -22,21 +28,21 @@ describe('@inOut', () => {
   }
 
   it('define without error.', () => {
-    expect(() => inOut()).to.not.be.undefined;
+    expect(inOut()).toBeDefined();
   });
 
   describe('on synchronous functions', () => {
     const testSynchronous = (level?: LogLevelString) => {
       const functionName: string = 'doSync';
       const config = (level) ? { atLevel: level } : undefined;
-      const doInOut: Function = inOut(config);
+      const doInOut: MethodDecoratorFn = inOut(config) as MethodDecoratorFn;
       const descriptor: PropertyDescriptor = doInOut(
         TestClass.prototype,
         functionName,
-        Object.getOwnPropertyDescriptor(TestClass.prototype, functionName)
+        Object.getOwnPropertyDescriptor(TestClass.prototype, functionName),
       );
 
-      expect(descriptor).to.not.be.undefined;
+      expect(descriptor).toBeDefined();
 
       const argument: string = 'test-1';
 
@@ -47,43 +53,23 @@ describe('@inOut', () => {
 
       const statements: MockLoggerStatement[] = logger.getLogStatements();
 
-      expect(statements).to.have.lengthOf(2);
+      expect(statements).toHaveLength(2);
 
-      expect(statements[0])
-        .to.have.property('type')
-        .that.equals(`log.${level || 'debug'}`);
-      expect(statements[0]).to.have.property('params');
+      expect(statements[0]).toHaveProperty('type', `log.${level || 'debug'}`);
+      expect(statements[0]).toHaveProperty('params');
       const statementIn: any = statements[0].getParams()[0];
-      expect(statementIn)
-        .to.have.property('func')
-        .that.equals(`${functionName}()`);
-      expect(statementIn)
-        .to.have.property('clazz')
-        .that.equals('TestClass');
-      expect(statementIn)
-        .to.have.property('msg')
-        .that.equals('inOut -->');
-      expect(statementIn)
-        .to.have.property('args')
-        .that.eqls([argument]);
+      expect(statementIn).toHaveProperty('func', `${functionName}()`);
+      expect(statementIn).toHaveProperty('clazz', 'TestClass');
+      expect(statementIn).toHaveProperty('msg', 'inOut -->');
+      expect(statementIn).toHaveProperty('args', [argument]);
 
-      expect(statements[1])
-        .to.have.property('type')
-        .that.equals(`log.${level || 'debug'}`);
-      expect(statements[1]).to.have.property('params');
+      expect(statements[1]).toHaveProperty('type', `log.${level || 'debug'}`);
+      expect(statements[1]).toHaveProperty('params');
       const statementOut: any = statements[1].getParams()[0];
-      expect(statementOut)
-        .to.have.property('func')
-        .that.equals(`${functionName}()`);
-      expect(statementOut)
-        .to.have.property('clazz')
-        .that.equals('TestClass');
-      expect(statementOut)
-        .to.have.property('msg')
-        .that.equals('inOut <--');
-      expect(statementOut)
-        .to.have.property('result')
-        .that.eqls(` --> ${argument}`);
+      expect(statementOut).toHaveProperty('func', `${functionName}()`);
+      expect(statementOut).toHaveProperty('clazz', 'TestClass');
+      expect(statementOut).toHaveProperty('msg', 'inOut <--');
+      expect(statementOut).toHaveProperty('result', ` --> ${argument}`);
     };
 
     it('at default level (debug).', () => testSynchronous());
@@ -99,14 +85,14 @@ describe('@inOut', () => {
     const testASynchronous = async (level?: LogLevelString) => {
       const functionName: string = 'doASync';
       const config = (level) ? { atLevel: level } : undefined;
-      const doInOut: Function = inOut(config);
+      const doInOut: MethodDecoratorFn = inOut(config) as MethodDecoratorFn;
       const descriptor: PropertyDescriptor = doInOut(
         TestClass.prototype,
         functionName,
-        Object.getOwnPropertyDescriptor(TestClass.prototype, functionName)
+        Object.getOwnPropertyDescriptor(TestClass.prototype, functionName),
       );
 
-      expect(descriptor).to.not.be.undefined;
+      expect(descriptor).toBeDefined();
 
       const argument: string = 'test-1';
 
@@ -117,58 +103,30 @@ describe('@inOut', () => {
 
       const statements: MockLoggerStatement[] = logger.getLogStatements();
 
-      expect(statements).to.have.lengthOf(3);
+      expect(statements).toHaveLength(3);
 
-      expect(statements[0])
-        .to.have.property('type')
-        .that.equals(`log.${level || 'debug'}`);
-      expect(statements[0]).to.have.property('params');
+      expect(statements[0]).toHaveProperty('type', `log.${level || 'debug'}`);
+      expect(statements[0]).toHaveProperty('params');
       const statementIn: any = statements[0].getParams()[0];
-      expect(statementIn)
-        .to.have.property('func')
-        .that.equals(`${functionName}()`);
-      expect(statementIn)
-        .to.have.property('clazz')
-        .that.equals('TestClass');
-      expect(statementIn)
-        .to.have.property('msg')
-        .that.equals('inOut -->');
-      expect(statementIn)
-        .to.have.property('args')
-        .that.eqls([argument]);
+      expect(statementIn).toHaveProperty('func', `${functionName}()`);
+      expect(statementIn).toHaveProperty('clazz', 'TestClass');
+      expect(statementIn).toHaveProperty('msg', 'inOut -->');
+      expect(statementIn).toHaveProperty('args', [argument]);
 
-      expect(statements[1])
-        .to.have.property('type')
-        .that.equals(`log.${level || 'debug'}`);
-      expect(statements[1]).to.have.property('params');
+      expect(statements[1]).toHaveProperty('type', `log.${level || 'debug'}`);
+      expect(statements[1]).toHaveProperty('params');
       const statementMiddle: any = statements[1].getParams()[0];
-      expect(statementMiddle)
-        .to.have.property('func')
-        .that.equals(`${functionName}()`);
-      expect(statementMiddle)
-        .to.have.property('clazz')
-        .that.equals('TestClass');
-      expect(statementMiddle)
-        .to.have.property('msg')
-        .that.equals('inOut -- promisified function');
+      expect(statementMiddle).toHaveProperty('func', `${functionName}()`);
+      expect(statementMiddle).toHaveProperty('clazz', 'TestClass');
+      expect(statementMiddle).toHaveProperty('msg', 'inOut -- promisified function');
 
-      expect(statements[2])
-        .to.have.property('type')
-        .that.equals(`log.${level || 'debug'}`);
-      expect(statements[2]).to.have.property('params');
+      expect(statements[2]).toHaveProperty('type', `log.${level || 'debug'}`);
+      expect(statements[2]).toHaveProperty('params');
       const statementOut: any = statements[2].getParams()[0];
-      expect(statementOut)
-        .to.have.property('func')
-        .that.equals(`${functionName}()`);
-      expect(statementOut)
-        .to.have.property('clazz')
-        .that.equals('TestClass');
-      expect(statementOut)
-        .to.have.property('msg')
-        .that.equals('inOut <--');
-      expect(statementOut)
-        .to.have.property('result')
-        .that.eqls(` --> ${argument}`);
+      expect(statementOut).toHaveProperty('func', `${functionName}()`);
+      expect(statementOut).toHaveProperty('clazz', 'TestClass');
+      expect(statementOut).toHaveProperty('msg', 'inOut <--');
+      expect(statementOut).toHaveProperty('result', ` --> ${argument}`);
     };
 
     it('at default level (debug).', () => testASynchronous());

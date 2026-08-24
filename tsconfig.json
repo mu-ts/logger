@@ -1,18 +1,17 @@
 {
   "compileOnSave": true,
-  "extends": "@tsconfig/node20/tsconfig.json",
+  "extends": "@tsconfig/node24/tsconfig.json",
   "compilerOptions": {
     "experimentalDecorators": true,
     "declaration": true,
     "declarationDir": "./lib",
-    "noImplicitAny": true,
+    "outDir": "lib",
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
     "preserveConstEnums": true,
     "removeComments": true,
-    "resolveJsonModule": true,
-    "strictPropertyInitialization": false,
-    "outDir": "lib",
-    "baseUrl": "."
+    "strictPropertyInitialization": false
   },
-  "include": ["./src/**/*.ts"],
+  "include": ["./src/**/*.ts", "vitest.config.ts"],
   "exclude": ["./spec/**/*", "./node_modules/**/*"]
 }

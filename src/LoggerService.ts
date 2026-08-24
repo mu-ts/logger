@@ -1,6 +1,7 @@
-import { Logger, LoggerConfig, LoggerFactory, LoggerFilter, LogLevelString } from './index';
-import { DefaultLevels } from './interfaces/DefaultLevels';
 import { ConsoleLoggerFactory } from './console/ConsoleLoggerFactory';
+import { DefaultLevels } from './interfaces/DefaultLevels';
+
+import { Logger, LoggerConfig, LoggerFactory, LoggerFilter, LogLevelString } from './index';
 
 /**
  * All 'original' logger should be created from this service. It will ensure that when
@@ -16,7 +17,7 @@ export class LoggerService {
 
   private static loggerFactory: LoggerFactory | undefined;
 
-  private static filters?: LoggerFilter[] | undefined;
+  private static filters?: LoggerFilter[];
 
   /**
    *

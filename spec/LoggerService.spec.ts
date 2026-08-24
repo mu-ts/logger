@@ -1,19 +1,18 @@
-import 'mocha';
-import { expect } from 'chai';
-import { MockLoggerFactory } from './mock/MockLoggerFactory';
-import { Logger, LoggerFactory, LogLevelString, LoggerService } from '../src';
+import { describe, expect, it } from 'vitest';
 
-process.env.LOG_LEVEL =
-  'info;TestForTrace trace;TestForDebug debug;TestForInfo info;TestForWarn warn;TestForError error;TestForFattal fatal;';
+import { LoggerService, type Logger, type LoggerFactory, type LogLevelString } from '../src';
+import { MockLoggerFactory } from './mock/MockLoggerFactory';
+
+process.env.LOG_LEVEL = 'info;TestForTrace trace;TestForDebug debug;TestForInfo info;TestForWarn warn;TestForError error;TestForFattal fatal;';
 
 describe('LoggerService', () => {
   describe('setLoggerFactory()', () => {
     it('set a valid LoggerFactory', () => {
-      expect(() => LoggerService.setLoggerFactory(new MockLoggerFactory())).to.not.throw(Error);
+      expect(() => LoggerService.setLoggerFactory(new MockLoggerFactory())).not.toThrow();
     });
 
     it('fail if LoggerFactory is invalid', () => {
-      expect(() => LoggerService.setLoggerFactory({} as LoggerFactory)).to.throw(Error);
+      expect(() => LoggerService.setLoggerFactory({} as LoggerFactory)).toThrow(Error);
     });
   });
 
@@ -22,7 +21,7 @@ describe('LoggerService', () => {
       LoggerService.setLevel(level);
       LoggerService.setLevel(toLevel);
       const theLevel: LogLevelString = LoggerService.getLevel();
-      expect(theLevel).to.equal(toLevel);
+      expect(theLevel).toBe(toLevel);
     };
 
     describe('from default', () => {
@@ -87,9 +86,8 @@ describe('LoggerService', () => {
     const testGetLevel = (level?: LogLevelString) => {
       LoggerService.setLevel(level || 'info');
       const theLevel: LogLevelString = LoggerService.getLevel();
-      expect(theLevel).to.equal(level || 'info');
+      expect(theLevel).toBe(level || 'info');
 
-      // Reset the level back to info to avoid polluting other tests.
       LoggerService.setLevel('info');
     };
 
@@ -105,8 +103,8 @@ describe('LoggerService', () => {
   describe('named()', () => {
     const newNamedLogger = (label?: string, level?: LogLevelString) => {
       const logger: Logger = LoggerService.named({ name: label, level });
-      expect(logger).to.not.be.undefined;
-      expect(logger.getLevel()).to.equal(level || 'info');
+      expect(logger).toBeDefined();
+      expect(logger.getLevel()).toBe(level || 'info');
     };
 
     it('named "testx", at default level', () => newNamedLogger('testx'));
@@ -125,13 +123,11 @@ describe('LoggerService', () => {
     it('named "TestForFatal" with LOG_LEVEL default of fatal', () => newNamedLogger('TestForFatal', 'fatal'));
 
     it('should throw exception when name is missing', () => {
-      expect(() => LoggerService.named({})).to.throw(
-        Error,
-        'A named logger requires a name as a part of the LoggerConfig.'
+      expect(() => LoggerService.named({})).toThrow(
+        'A named logger requires a name as a part of the LoggerConfig.',
       );
-      expect(() => LoggerService.named({ level: 'debug' })).to.throw(
-        Error,
-        'A named logger requires a name as a part of the LoggerConfig.'
+      expect(() => LoggerService.named({ level: 'debug' })).toThrow(
+        'A named logger requires a name as a part of the LoggerConfig.',
       );
     });
   });

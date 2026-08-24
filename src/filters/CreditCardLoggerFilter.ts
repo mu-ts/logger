@@ -11,9 +11,11 @@ export class CreditCardLoggerFilter implements LoggerFilter {
 
   private readonly CC_DIGITS_SPACES: RegExp = new RegExp(/\b(?:\d[ -]*?){13,16}\b/g);
 
+  /* eslint-disable sonarjs/regex-complexity -- Card-brand pattern is intentionally specific; simplifying it risks missed redactions. */
   private readonly CC_DIGITS: RegExp = new RegExp(
-    /(?:4[0-9]{12}(?:[0-9]{3})?|[25][1-7][0-9]{14}|6(?:011|5[0-9][0-9])[0-9]{12}|3[47][0-9]{13}|3(?:0[0-5]|[68][0-9])[0-9]{11}|(?:2131|1800|35\d{3})\d{11})/g,
+    /(?:4\d{12}(?:\d{3})?|[25][1-7]\d{14}|6(?:011|5\d{2})\d{12}|3[47]\d{13}|3(?:0[0-5]|[68]\d)\d{11}|(?:2131|1800|35\d{3})\d{11})/g,
   );
+  /* eslint-enable sonarjs/regex-complexity */
 
   public redact({ value }: ToRedact): unknown {
     const strValue: string = String(value);

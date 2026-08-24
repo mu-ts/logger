@@ -1,5 +1,5 @@
-import { Logger, LoggerFactory, LogLevelString, LoggerConfig } from '../../src';
 import { MockLoggerStatement } from './MockLoggerStatement';
+import { Logger, LoggerFactory, LogLevelString, LoggerConfig } from '../../src';
 
 export class MockLogger implements Logger {
   private readonly name: string;
@@ -78,31 +78,31 @@ export class MockLogger implements Logger {
     return ['trace', 'debug', 'info', 'warn', 'error', 'fatal'].includes(this.level);
   }
 
-  public log(level: LogLevelString, ...params: Error | string | any): void {
+  public log(level: LogLevelString, ...params: unknown[]): void {
     this.logStatements.push(new MockLoggerStatement(`log.${level}`, ...params));
   }
 
-  public trace(...params: Error | string | any) {
+  public trace(...params: unknown[]) {
     this.log('trace', ...params);
   }
 
-  public debug(...params: Error | string | any) {
+  public debug(...params: unknown[]) {
     this.log('debug', ...params);
   }
 
-  public info(...params: Error | string | any) {
+  public info(...params: unknown[]) {
     this.log('info', ...params);
   }
 
-  public warn(...params: Error | string | any) {
+  public warn(...params: unknown[]) {
     this.log('warn', ...params);
   }
 
-  public error(...params: Error | string | any) {
+  public error(...params: unknown[]) {
     this.log('error', ...params);
   }
 
-  public fatal(...params: Error | string | any) {
+  public fatal(...params: unknown[]) {
     this.log('fatal', ...params);
   }
 }
