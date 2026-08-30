@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CreditCardLoggerFilter, type LoggerConfig, type LoggerFactory, type LoggerFilter, type LogLevelString } from '../../src';
 import { ConsoleLogger } from '../../src/console/ConsoleLogger';
+import { resetEmitStateForTests } from '../../src/emit/format';
+import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
 
 describe('ConsoleLogger', () => {
   let logger: ConsoleLogger;
@@ -13,6 +15,9 @@ describe('ConsoleLogger', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    resetEmitStateForTests();
+    vi.unstubAllEnvs();
+
     mockFactory = {
       newLogger: vi.fn().mockReturnValue({}),
     };
@@ -38,6 +43,8 @@ describe('ConsoleLogger', () => {
   });
 
   afterEach(() => {
+    resetEmitStateForTests();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -177,6 +184,49 @@ describe('ConsoleLogger', () => {
       const response: { msg?: string } = (logger as unknown as { toStatement: (...args: unknown[]) => { msg?: string } })
         .toStatement('info', { msg: 'special msg' });
       expect(response.msg).toBe('special msg');
+    });
+  });
+
+  describe('compact emit', () => {
+    it('writes compact JSON with fmt muts-v4', () => {
+      logger.info('settle()', 'provider accepted', { avid: 'av_123' });
+
+      expect(consoleLogSpy).toHaveBeenCalled();
+      const calls: unknown[][] = consoleLogSpy.mock.calls;
+      const payloadLines: string[] = calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => line.includes('provider accepted'));
+
+      expect(payloadLines).toHaveLength(1);
+      expect(payloadLines[0].includes('\n')).toBe(false);
+
+      const statement: Record<string, unknown> = JSON.parse(payloadLines[0]) as Record<string, unknown>;
+      expect(statement.fmt).toBe(MUTS_LOG_FORMAT);
+      expect(statement.func).toBe('settle()');
+      expect(statement.msg).toBe('provider accepted');
+    });
+
+    it('pretty-prints when LOG_PRETTY=1', () => {
+      vi.stubEnv('LOG_PRETTY', '1');
+      logger.info('settle()', 'provider accepted');
+
+      const calls: unknown[][] = consoleLogSpy.mock.calls;
+      const payloadLines: string[] = calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => line.includes('provider accepted'));
+
+      expect(payloadLines[0].includes('\n')).toBe(true);
+    });
+
+    it('emits a boot marker before the first application line', () => {
+      logger.info('ready check');
+
+      const lines: string[] = consoleLogSpy.mock.calls.map((args: unknown[]) => String(args[0]));
+      expect(lines.length).toBeGreaterThanOrEqual(2);
+
+      const boot: Record<string, unknown> = JSON.parse(lines[0]) as Record<string, unknown>;
+      expect(boot.fmt).toBe(MUTS_LOG_FORMAT);
+      expect(boot.msg).toBe('@mu-ts/logger ready');
     });
   });
 });

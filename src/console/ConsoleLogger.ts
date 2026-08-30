@@ -1,6 +1,8 @@
+import { emitBootMarkerOnce, stringifyLogLine } from '../emit/format';
 import { Logger, LoggerFactory, LoggerFilter, LogLevelString } from '../index';
 import { LoggerConfig } from '../interfaces/LoggerConfig';
 import { LoggerStatement } from '../interfaces/LoggerStatement';
+import { MUTS_LOG_FORMAT } from '../packageMeta';
 
 export class ConsoleLogger implements Logger {
   private _level: LogLevelString;
@@ -196,6 +198,7 @@ export class ConsoleLogger implements Logger {
 
     statement.name = this.name;
     statement.level = level;
+    statement.fmt = MUTS_LOG_FORMAT;
 
     /**
      * Force attributes on the statement output, that are defined as adornments to the logging
@@ -257,15 +260,16 @@ export class ConsoleLogger implements Logger {
   }
 
   private static toString(statement: LoggerStatement): string {
-    return JSON.stringify(statement, null, 2);
+    emitBootMarkerOnce();
+    return stringifyLogLine(statement);
   }
 
   private readableOutput(statement: LoggerStatement) {
     const {
-      clazz, name, func, msg, data, at, ...rest
+      fmt, clazz, name, func, msg, data, at, ...rest
     } = statement;
     return {
-      clazz, name, func, msg, data, ...rest, at,
-    }; // re-order output for readability
+      fmt, clazz, name, func, msg, data, ...rest, at,
+    };
   }
 }

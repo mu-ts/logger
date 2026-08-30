@@ -144,29 +144,15 @@ Until that ships, emit service metrics the way you do today. Do not use INFO as 
 
 ## Read the output
 
-3.2.3 pretty-prints each statement with a 2-space indent. CloudWatch stores that as several lines.
-
-```json
-{
-  "name": "SettleService",
-  "func": "settle()",
-  "msg": "provider accepted",
-  "data": {
-    "avid": "av_123",
-    "cardNumber": ">>> REDACTED <<<"
-  },
-  "level": "info",
-  "at": "2026-08-30T16:00:00.000Z"
-}
-```
-
-4.0 emits one compact JSON object per line. Modern lines include `"fmt": "muts-v4"`.
+Default emit is one compact JSON object per line. Every line includes `"fmt": "muts-v4"`. The first emit also writes a boot line so Insights can detect modern format.
 
 ```json
 {"fmt":"muts-v4","name":"SettleService","func":"settle()","msg":"provider accepted","data":{"avid":"av_123","cardNumber":">>> REDACTED <<<"},"level":"info","at":"2026-08-30T16:00:00.000Z"}
 ```
 
-If you are moving to 4.0, do not write Insights queries that assume pretty multiline output.
+Set `LOG_PRETTY=1` (or `true` / `yes`) for indented JSON on your laptop. Do not use pretty print in production. CloudWatch stores each indented statement as several lines.
+
+npm `3.2.3` still pretty-prints. Compact emit lands on the 4.0 line (this stack). Do not write Insights queries that assume pretty multiline output once you move to 4.0.
 
 ## Skip decorators in integration
 

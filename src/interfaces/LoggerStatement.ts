@@ -4,6 +4,7 @@ export interface LoggerStatement {
   name: string;
   at: Date;
   level: LogLevelString;
+  fmt?: string;
   clazz?: string;
   func?: string;
   msg?: string;
