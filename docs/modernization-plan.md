@@ -1,150 +1,101 @@
-# `@mu-ts/logger` modernization plan
+# `@mu-ts/logger` 4.x redesign
 
-**Audience:** CTO / lead architect  
-**Status:** Phase 1 (tooling) on `feat/logger-tooling`; logger behavior unchanged  
-**Package:** `@mu-ts/logger` `3.2.3` (GitHub [`mu-ts/logger`](https://github.com/mu-ts/logger))  
-**Related:** [Logging standards v2 draft](./logging-standards-v2.md)
+**Audience:** CTO / lead architect
+**Mode:** explanation of direction and phased delivery
+**Status:** Docs redesign in progress on `docs/logger-4x-redesign`. Phase 1 tooling is complete on the parent branch, `feat/logger-tooling`.
+**Package:** `@mu-ts/logger` 3.2.3, GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
+**Related:** [Logging standards v2](./logging-standards-v2.md)
 
----
+## Why 4.x redesigns the facade
 
-## 1. Problem
+The last ask was a stable public API with Pino as the only change. That ask is retired.
 
-`@mu-ts/logger` is the shared logging facade across Authvia services. It still works, but it lags current practice in ways that cost money and on-call time:
+`@mu-ts/logger` already sits on every Authvia TypeScript service. The pain is not a faster `console.log`. Services pay factory ceremony, pretty multiline JSON in CloudWatch, and `@inOut` noise on integration and production traffic. A Pino-only swap would keep those costs and still leave metrics, traces, and audit as one-off work in each repo.
 
-1. **Emit.** Pretty-printed multiline JSON to CloudWatch. Higher ingest cost, weaker Insights queries.
-2. **Safety.** Redaction only touches leaf values under `data`. `msg` and `err` can leak PCI-adjacent content. Filters are easy to miss.
-3. **Context.** No request-scoped correlation (`awsRequestId`, trace/correlation id). Child loggers drop filters and adornments.
-4. **Platform.** Tooling and CI targeted EOL Node lines (16/18/20). GitHub Actions were outdated; Travis was leftover. No GitLab CI on this remote.
+4.x treats this package as the org multi-signal facade. Named loggers and `LOG_LEVEL` stay. The call path, the default format, and the extra signals change. Greener breaks are acceptable when migration notes ship with `4.0.0`.
 
-The library’s **org value** (stable `LoggerService.named()`, `LOG_LEVEL` grammar, filters, factory seam) is still worth keeping. The **implementation** should not be.
+## One package, not a new umbrella
 
----
+Expand `@mu-ts/logger`. Do not publish a second umbrella package. Another name splits imports and doubles versioning for no gain. Authvia already depends on this one.
 
-## 2. Goals
+Sugar:
 
-| Goal | Success look |
-|------|----------------|
-| Keep fleet migration cheap | Same import path and call surface across services |
-| Cut CloudWatch cost / noise | Compact single-line JSON; sparse INFO; retries as metrics (org standard) |
-| Raise safety | Whole-event redaction by default; mandatory correlation fields |
-| Modern runtime | Node **24** primary, **22.13+** floor; no Node 20 (EOL 2026-04-30) |
-| Maintainable core | Pipeline: fold → enrich → redact → emit; **Pino** as emit engine |
-
-### Non-goals
-
-- Forcing services to import Pino or Powertools directly
-- Rewriting every Authvia call site
-- Making Powertools the shared default backend
-- Blocking library work on Confluence publish (parallel track)
-
----
-
-## 3. Recommended approach
-
-**Greenfield internals behind a stable public API.**
-
-```text
-Service code
-  → @mu-ts/logger (unchanged API)
-      → fold args → enrich (ALS/bindings) → redact (whole tree) → emit (Pino)
-  → stdout / CloudWatch
+```ts
+MUTS.logger(name)
+MUTS.metrics(name)
+// traces and audit contracts later
 ```
 
-| Layer | Owner |
-|-------|--------|
-| API, `LOG_LEVEL`, org filters, mocks | `@mu-ts/logger` |
-| Serialization, children, hot path | **Pino** |
-| Lambda context, sampling ideas | Facade (steal from Powertools; do not depend on it by default) |
+Named loggers stay. You still pass a name. You get the logger from `MUTS.logger(name)`.
 
-**Why not evolve `ConsoleLogger` forever?** Fold, redact, and emit are fused today. Putting Pino behind the current factory without a pipeline split recreates the product inside another class.
+## Keep the grammar, drop the ceremony
 
-**Why not raw Pino in every service?** Large migration, loses Authvia `LOG_LEVEL` and filter policy, inconsistent field shapes.
+Keep named loggers, the `LOG_LEVEL` grammar, filters, object-level config, and a slimmer sink swap.
 
-**Semver:** Publish the behavior break as **`4.0.0`** (compact JSON breaks pretty-multiline assumptions). Phase 1 tooling alone should **not** get a patch npm publish; fold engines + wire format into one major release.
+Challenge the rest.
 
----
+Factory ceremony becomes `MUTS` sugar. The pretty-print default becomes compact JSON. `@inOut` is an antipattern in integration and production. 4.x may break callers. Document each break. Keep `LoggerService.named()` as a thin alias to `MUTS.logger` for one major, then delete it. Do not grow a second permanent API.
 
-## 4. Org logging standards (parallel)
+## Four signals, two ship in 4.0
 
-Existing page: [Logging Standards for Microservices](https://authvia.atlassian.net/wiki/spaces/DEV/pages/2259288076/Logging+Standards+for+Microservices) (v1, Jan 2025).
+Use the right signal. Do not put rates and compliance history in logs.
 
-**Recommendation:** refresh to v2. Full draft: [logging-standards-v2.md](./logging-standards-v2.md).
+| Signal | 4.0 | What ships |
+|--------|-----|------------|
+| Logs | Yes | Compact JSON on stdout |
+| Metrics | Thin | EMF lines on stdout |
+| Traces | Contract | Types and a hook. No full backend. |
+| Audit | Contract only | Types only. The service owns the store. |
 
-Main policy shifts:
+Human policy for levels and sparsity lives in [logging-standards-v2.md](./logging-standards-v2.md).
 
-- Production default **`INFO`**, but **sparse** (one or few business events per invocation), not “WARN only”
-- **ERROR** = actionable; retries → metrics, not WARN spam
-- Mandatory correlation on every line
-- Drop required function entry/exit / `-->` ceremony
-- Treat FATAL as ERROR + alarm for policy purposes
-- Incident DEBUG: audited/time-boxed or request-scoped, not “malicious”
+## Optional peer, zero required deps
 
-Library work enforces mechanics. Standards guide human behavior. They can ship on independent schedules.
+Pino, or another emit engine, is an optional peer. If that peer is absent, the library has zero required runtime dependencies and still emits.
 
----
+The library does not import tsyringe. Construction is DI-agnostic. You construct `MUTS` in your own container. The README shows that consumer factory pattern.
 
-## 5. Delivery plan
+## Boot marker is `fmt muts-v4`
 
-| Phase | Branch / PR | Outcome | Publish? |
-|-------|-------------|---------|----------|
-| **1** | `feat/logger-tooling` | Vitest 4, ESLint 10, Node 22/24 GHA, drop Travis | No (keep `3.2.3`) |
-| **2** | `feat/logger-pipeline-json` | Internal `LogEvent`; compact JSON; `LOG_PRETTY` local-only | Bundle into 4.0 |
-| **3** | `feat/logger-redaction` | Whole-tree redaction; expanded denylist | Bundle into 4.0 |
-| **4** | `feat/logger-context` | ALS / Lambda bind; inheriting `child()` | Bundle into 4.0 |
-| **5** | `feat/logger-pino` | Pino default emit | Bundle into 4.0 |
-| **6** | `feat/logger-polish-4.0` | Structured duration; decorator policy; README; **`4.0.0`** | **Yes** |
+On init or first emit, the library writes `fmt muts-v4`. Canary checks and CloudWatch queries can tell 4.x compact lines from 3.x pretty dumps.
 
-**Canary:** After Phase 2 (or with a 4.0.0 RC), one Authvia service validates CloudWatch Insights against compact JSON before fleet bump.
+Local pretty output stays behind `LOG_PRETTY`. Production default is compact.
 
-**CI hosting:** Stay on **GitHub Actions** for this remote. No GitLab pipeline exists today; add only if the repo moves.
+## Node 24 is primary
 
----
+`engines` is `"^22.13.0 || >=24"`. Node 24 is the primary runtime. Node 22.13+ is the floor. Node 20 is unsupported.
 
-## 6. Node and CI (verified)
+Services still on Lambda `nodejs20.x` migrate the runtime first. They do not get a softer `engines` field.
 
-| Line | Status (2026-08) | Our stance |
-|------|------------------|------------|
-| Node 20 | EOL 2026-04-30 | **Do not** support |
-| Node 22 | Maintenance LTS → EOL 2027-04-30 | Supported floor |
-| Node 24 | Active LTS → EOL 2028-04-30 | Primary |
+## Six phases to `4.0.0`
 
-`engines`: `"^22.13.0 || >=24"`. Services still on Lambda `nodejs20.x` need a **runtime migration**, not a softer logger engines field.
+Each phase ends in a check. Nothing publishes to npm until phase 6.
 
----
+1. Tooling. Done on `feat/logger-tooling` and this stack.
+2. Pipeline, compact JSON, boot marker, and `LOG_PRETTY`.
+3. Whole-tree redaction. Org filters on by default.
+4. AsyncLocalStorage context. Child loggers inherit filters and adornments.
+5. `MUTS` sugar, slimmer factory, and the Metrics facade.
+6. Optional Pino peer. README and standards finalized. Publish `4.0.0`.
 
-## 7. Risk and mitigation
+Canary one Authvia service against compact JSON and the boot marker before any fleet bump.
 
-| Risk | Mitigation |
-|------|------------|
-| Insights / metric filters assume pretty JSON | Major version + migration notes; canary service |
-| Stricter redaction surprises teams | Specs for `msg`/`err`; changelog; Steward review for opt-out |
-| Pino bundle/cold start | Measured dependency; thin console for tests |
-| Engines drop breaks old CI | Honest engines + 4.0; Authvia moving to 22+ |
-| Scope creep (Powertools, OTel export) | Optional later; correlation first |
+## Risks to price
 
----
+Compact JSON breaks Insights queries and metric filters that assume pretty multiline output. The canary and the migration notes exist to catch those queries.
 
-## 8. Cost / benefit
+Whole-tree redaction drops fields that used to leak through `msg` and `err`. Specs cover those paths. The changelog names the denylist.
 
-**Cost.** One library stack (~6 PRs), one major release, canary + gradual `package.json` bumps. No fleet rewrite of log call sites.
+A required Pino dependency would add weight to every Lambda. The optional peer avoids that. Measure cold start when the peer is present.
 
-**Benefit.** Lower CloudWatch ingest for the same signal, queryable single-line JSON, enforceable redaction and request correlation, supported Node/tooling, one facade Authvia already knows.
+## Ask of leadership
 
----
+1. Multi-signal facade in this package, plus greener 4.x breaks.
+2. Node 24 primary and a 22.13+ floor.
+3. Optional peer emit engine, and zero required runtime deps when the peer is absent.
+4. Metrics ship thin. Traces and audit are contracts. 4.0 does not include full backends for those two.
+5. No npm publish until `4.0.0`.
 
-## 9. Ask of leadership
+## Where the work sits
 
-1. **Approve** stable-API + greenfield-internals + Pino emit (not Powertools-as-default, not public API rewrite).
-2. **Approve** Node 24/22 engines and no Node 20 support on the next major.
-3. **Approve** Confluence standards v2 direction (sparse INFO in prod; ERROR = actionable).
-4. **Confirm** release cadence: no npm publish until **`4.0.0`** (tooling merges without a version bump).
-
----
-
-## 10. Current status
-
-- Investigation and architecture decisions complete
-- Org standards v2 draft in this repo ([logging-standards-v2.md](./logging-standards-v2.md))
-- Phase 1 branch `feat/logger-tooling` (Vitest/ESLint/GHA; 116 tests); push/PR when credentials available
-
-**Next engineering step:** open Phase 1 PR, then Phase 2 (pipeline + compact JSON).
+Docs redesign is in progress on `docs/logger-4x-redesign`. Phase 1 tooling is complete on the parent branch. A wiki mirror is optional.

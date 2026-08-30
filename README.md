@@ -1,191 +1,193 @@
-![Node.js CI](https://github.com/mu-ts/logger/workflows/Node.js%20CI/badge.svg)
+![Node.js CI](https://github.com/mu-ts/logger/actions/workflows/nodejs.yml/badge.svg)
 
-### @mu-ts/logger
-# Simple lightweight logging.
+# @mu-ts/logger
 
-This logging framework aims to be a good enough logging framework where being lightweight is an asset. For example FaaS situations like AWS Lambda, Azure Functions, Google Functions, etc. There are a lot out there. A common problem is cold start, where bundle size has an impact.
+Lightweight logger for Authvia FaaS services. JSON goes to stdout. CloudWatch collects those lines on Lambda. The bundle target is under 10k.
 
-* [Lightweight](https://bundlephobia.com/result?p=@mu-ts/logger@3.0.2), under `10k`.
-* All the basics; 
-    * current level checking (`isDebug()`)
-    * per level logging (`debug('message')`)
-    * a generic (`log('debug', myArgs, here)`)
-    * `start('label')` and `stop('label')` for durations
-* Non strict logging signatures, throw anything you want as arguments `error(new Error(), 'can', 'go in here', 'itsSomeWhatSmart()')`
-* Data filtering, to redact sensitive data like credit cards, secrets or passwords.
-* Console based logging.
-* Outputs JSON for easier parsing.
-* Environment configuration for log level, default value and by named logger. Optional override if ! is present in front of class name. `LOG_LEVEL=info;mylogger trace;!myOverride warn`
+This page is the how-to for the package API. Level policy, what to log, and PCI rules live in [Logging standards v2](docs/logging-standards-v2.md). The leadership plan lives in [Logger modernization plan](docs/modernization-plan.md).
 
-## Usage
+## Install the package
 
-Trying to keep it simple. Use `LoggerService.named()` to create a new logger. Provide either an object, with a name and level, or just a name and use the default level. __NOTE:__ _The latter option is probably the best so you can use environment variables to change it as needed._
+Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is the floor. Node 20 is not supported.
 
-```
-import { Logger, LoggerService, inOut, duration} from '@mu-ts/logger';
-
-process.env['LOG_LEVEL'] = 'info;X trace';
-
-export class ClassX {
-  private logger: Logger;
-
-  constructor() {
-    this.logger = LoggerService.named({ name:'ClassX', adornments: {'foo':'bar'} }); // or simply LoggerService.named('ClassX');
-  }
-
-  @duration() // What dis?
-  @inOut() // And this?
-  public doSync(some: string): string {
-    this.logger.trace('my message is this', 'doSync()', some, { clazz: this.constructor.name });
-    return 'x';
-  }
-
-  @duration() // What dis?
-  @inOut() // And this?
-  public async doASync(some: string): Promise<string> {
-    try {
-      this.logger.debug(some, 'my message is this');
-      return 'x';
-    } catch (error) {
-      this.logger.error(error, 'Caught a thing!');
-      throw error;
-    }
-  }
-}
-
-const x: ClassX = new ClassX();
-
-const doAThing = async () => {
-  x.doSync('Hello Viewer');
-  x.doASync('Hello Longer Guy');
-};
-
-doAThing();
-
+```bash
+npm install @mu-ts/logger
 ```
 
-## Adornments
+## Create a class logger
 
-Fancy word to say you can provide a set of static attributes that will be applied to every output statement. This can be useful when you need to add a static value to each log statement for a logger, or set of loggers.
+`LoggerService.named()` is the working API in 3.2.3. Pass the class name so `LOG_LEVEL` can target that logger.
 
-NOTE: Adornments do not apply to decorators, at this time.
+```ts
+import { Logger, LoggerService } from '@mu-ts/logger';
 
-## LOG_LEVEL
+export class SettleService {
+	private readonly logger: Logger;
 
-`LOG_LEVEL` is looked for on `process.env`, and when found, used to define default log levels when hard coded values are not provided for loggers. However, you can optionally override a hard coded value if you add a ! in front of the name of a specific named logger. In this case, it will override hard coded values and set it to the value defined.
+	constructor() {
+		this.logger = LoggerService.named(this.constructor.name);
+	}
 
-For the name of each logger, any string is valid. All values are stored lowercase, so don't expect mixed cases to provide different loggers.
-
-## Decorators
-
-We have two decorators that can help provide a bit more traceability to your logging, `@inOut` and `@duration`.
-
-### @inOut({level})
-
-This decorator can be placed on a function to record each time it is executed. By default it logs at trace level, as the amount of logging can be quite verbose and detailed. 
-
-##### Synchronous Example
-
-```
-{
-  at: 2019-12-07T20:17:41.992Z,
-  clazz: 'ClassX',
-  func: 'doSync()',
-  msg: 'inOut -->',
-  data: { args: [ 'Hello Viewer' ] },
-  name: 'ClassX.inOut',
-  level: 'debug'
-}
-{
-  at: 2019-12-07T20:17:42.005Z,
-  clazz: 'ClassX',
-  func: 'doSync()',
-  msg: 'inOut <--',
-  data: { result: 'x' },
-  name: 'ClassX.inOut',
-  level: 'debug'
+	public async settle(avid: string, provider: string): Promise<void> {
+		this.logger.info('settle()', 'provider accepted', { avid, provider, outcome: 'accepted' });
+	}
 }
 ```
 
-##### Asynchronous Functions
+A string that ends with `()` becomes `func`. The next string becomes `msg`. Plain objects become `data`. Pass an `Error` as its own argument so type, message, and stack stay on `err`.
 
-In the case of async functions, you will see 3 output statements as an additional one is added to record the fact the method returned a Promise, but did not yet resolve.
-
-```
-{
-  at: 2019-12-07T20:17:42.007Z,
-  clazz: 'ClassX',
-  func: 'doASync()',
-  msg: 'inOut -->',
-  data: { args: [ 'Hello Longer Guy' ] },
-  name: 'ClassX.inOut',
-  level: 'debug'
-}
-{
-  at: 2019-12-07T20:17:42.013Z,
-  clazz: 'ClassX',
-  func: 'doASync()',
-  msg: 'inOut -- promisified function',
-  data: { result: {} },
-  name: 'ClassX.inOut',
-  level: 'debug'
-}
-{
-  at: 2019-12-07T20:17:42.016Z,
-  clazz: 'ClassX',
-  func: 'doASync()',
-  msg: 'inOut <--',
-  data: { result: 'x' },
-  name: 'ClassX.inOut',
-  level: 'debug'
-}
+```ts
+this.logger.error('settle()', 'capture failed', error, { avid, provider });
 ```
 
-### @duration()
+`LoggerService.named('SettleService')` is the same call with a fixed name. Keep using `named()` until 4.0 ships.
 
-This decorator will tell you the amount of time it takes for your function to execute. If this is an async function, it will be the amount of time until the promise resolves, not the amount of time to return the promise.
+## Coming in 4.0
 
-Default implementation outputs values using `console.timeEnd()` the name is assembled together using the logger name, 'duration' and function name.
+`MUTS` is not exported in 3.2.3. The next block is the intended 4.0 usage. You cannot import `MUTS` today.
 
-Example: `X.duration.doASync: 0.366ms`
+```ts
+import { MUTS } from '@mu-ts/logger';
 
-But wait, that's not JSON! Yea, erring on the side of using out of the box behavior instead of building this out. It's easy to create memory leaks with this kind of behavior. When I do it, I want to take the time to do it right.
-
-## Levels
-
-Pretty standard here, highest level is fatal, lowest (most detailed) is trace. Levels listed below from lowest to highest:
-
-* trace `isTrace()` `trace(...params)`
-* debug `isDebug()` `debug(...params)`
-* info `isInfo()` `info(...params)`
-* warn `isWarn()` `warn(...params)`
-* error `isError()` `error(...params)`
-* fatal `isFatal()` `fatal(...params)`
-
-For the default logger, each of these levels will use a different output method to take advantage of some of the built in functionality of `console`. So trace, debug and info are all reported using `console.log`, warn is reported using `console.warn` and then error and fatal are reported using `console.error`.
-
-## Filters
-
-Filters are executed against resulting statements to modify the output before it is printed to the console. They should be used sparingly since logging statements can happen quite frequently and get expensive. 
-
-__NOTE:__ Statements clone data being output, to avoid filters manipulating your runtime data model. This can be a bit of a risk since JavaScript/Node uses 'pass by reference'.
-
-While filters can be declared globally on the LoggerService, you can override or provide specific filters when `calling LoggerService.named()`. There is an optional 2nd argument that takes a list of filters.
-
-### Credit Card Filtering
-
-Looks for numbers that 'look' like a credit card. Checks both `data` and `msg` of a `LoggerStatement`. Any value found that is suspected of being a credit card value is replaced with `>>> REDACTED <<<`.
-
+this.logger = MUTS.logger(this.constructor.name);
+this.metrics = MUTS.metrics(this.constructor.name);
 ```
-import { LoggerService, CreditCardLoggerFilter } from '@mu-ts/logger';
+
+4.0 also adds compact single-line JSON, whole-event redaction, and a boot field `fmt: muts-v4` on modern lines.
+
+## Set LOG_LEVEL
+
+`LOG_LEVEL` is read from `process.env`. The first token is the default level. Later tokens set a named logger.
+
+```text
+LOG_LEVEL=info
+LOG_LEVEL=info;settlerservice debug
+LOG_LEVEL=info;settlerservice debug;!paymentservice warn
+```
+
+Logger names are stored lowercase. `SettleService` matches `settlerservice`.
+
+If you need to override a level you set in code, prefix the logger name with `!`.
+
+Set `LOG_LEVEL` before the first `LoggerService.named()` call. The package reads and caches the env grammar on first use. Changes to `process.env.LOG_LEVEL` after that have no effect.
+
+A logger emits its own level and every level above it.
+
+## Pass data
+
+Destructure first. Log the fields you used, not the whole object.
+
+```ts
+const { avid, merchantId, provider } = payment;
+this.logger.info('settle()', 'payment settled', { avid, merchantId, provider, outcome: 'settled' });
+```
+
+For arrays, log the count. Put large or sensitive-adjacent bodies behind `isTrace()`. Never pass a live SDK client, an Axios response, or a raw Lambda `event`.
+
+## Register filters
+
+Register org filters once at process start.
+
+```ts
+import { CreditCardLoggerFilter, LoggerService, SensitiveNameLoggerFilter } from '@mu-ts/logger';
+
 LoggerService.registerFilter(new CreditCardLoggerFilter());
-```
-
-### Sensitive Naming Filtering
-
-This filter is untrusting of values and looks only at names of attributes. When any are found with a name that is suspect, its value is redacted.
-
-```
-import { LoggerService, SensitiveNameLoggerFilter } from '@mu-ts/logger';
 LoggerService.registerFilter(new SensitiveNameLoggerFilter());
 ```
+
+`CreditCardLoggerFilter` replaces values that look like card or bank numbers with `>>> REDACTED <<<`.
+
+`SensitiveNameLoggerFilter` redacts a value when the field name looks like `password`, `secret`, `cardNumber`, or another name on its denylist.
+
+You can pass a filter list as the second argument to `LoggerService.named()`. That list replaces the global filters for that logger. It does not merge with them. Pass the full set you need.
+
+**Limitation.** Filters run only on leaf values inside `data`. They do not redact `msg` or `err`. Do not put PAN, tokens, or secrets in the message string. A child logger does not inherit the parent filters.
+
+4.0 is planned to redact the whole event.
+
+## Choose a level
+
+| Level | When you use it |
+|-------|-----------------|
+| error | The operation failed, or money-movement safety is uncertain. Log once at the owning boundary. Pass the `Error`. |
+| warn | Degraded success, last-resort path, or a threshold you defined. |
+| info | Sparse outcome. Intent, key ids, result. A few lines per invocation. |
+| debug | Diagnosis. Off or sampled in production. |
+| trace | Large or sensitive-adjacent payloads. Always behind `isTrace()`. |
+| fatal | Do not choose this in new code. Prefer error plus a metric or alarm. |
+
+Full policy is in [Logging standards v2](docs/logging-standards-v2.md).
+
+## Guard debug work
+
+Build expensive objects only when the level is on.
+
+```ts
+if (this.logger.isDebug()) {
+	this.logger.debug('settle()', 'mapping chosen', { mappingId, provider });
+}
+
+if (this.logger.isTrace()) {
+	this.logger.trace('settle()', 'provider payload', { body });
+}
+```
+
+## Record metrics
+
+Rates, counts, and latency belong in metrics, not INFO lines. `MUTS.metrics` is the 4.0 helper. It is not in 3.2.3.
+
+```ts
+this.metrics = MUTS.metrics(this.constructor.name);
+```
+
+Until that ships, emit service metrics the way you do today. Do not use INFO as a counter.
+
+## Read the output
+
+3.2.3 pretty-prints each statement with a 2-space indent. CloudWatch stores that as several lines.
+
+```json
+{
+  "name": "SettleService",
+  "func": "settle()",
+  "msg": "provider accepted",
+  "data": {
+    "avid": "av_123",
+    "cardNumber": ">>> REDACTED <<<"
+  },
+  "level": "info",
+  "at": "2026-08-30T16:00:00.000Z"
+}
+```
+
+4.0 emits one compact JSON object per line. Modern lines include `"fmt": "muts-v4"`.
+
+```json
+{"fmt":"muts-v4","name":"SettleService","func":"settle()","msg":"provider accepted","data":{"avid":"av_123","cardNumber":">>> REDACTED <<<"},"level":"info","at":"2026-08-30T16:00:00.000Z"}
+```
+
+If you are moving to 4.0, do not write Insights queries that assume pretty multiline output.
+
+## Skip decorators in integration
+
+`@inOut` and `@duration` are optional. Do not use them on integration or production paths.
+
+Entry and exit logging from `@inOut` defaults to `debug` and includes arguments. [Logging standards v2](docs/logging-standards-v2.md) drops that ceremony.
+
+`@duration` times a function with `console.time` and `console.timeEnd`. The timing line is not JSON.
+
+Put duration in a metric instead.
+
+## Migrate toward 4.0
+
+1. Keep `LoggerService.named()` until `MUTS` ships.
+2. Register both filters at process start.
+3. Destructure `data` and keep secrets out of `msg`.
+4. Drive levels with `LOG_LEVEL` and class names. Use `!` only when you must override a coded level.
+5. When 4.0 lands, switch constructors to `MUTS.logger` and `MUTS.metrics`.
+6. Expect compact JSON and `fmt: muts-v4` on modern lines. The call shape of `func`, message, and fields stays.
+
+## Related
+
+- [Logging standards v2](docs/logging-standards-v2.md) is the org policy for levels, correlation, and what not to log.
+- [Logger modernization plan](docs/modernization-plan.md) is the leadership plan for the 4.0 internals.
