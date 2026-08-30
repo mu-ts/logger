@@ -86,24 +86,24 @@ For arrays, log the count. Put large or sensitive-adjacent bodies behind `isTrac
 
 ## Register filters
 
-Register org filters once at process start.
+Org filters load automatically the first time you call `LoggerService.named()` or `registerFilter()`. You do not need to register `CreditCardLoggerFilter` or `SensitiveNameLoggerFilter` yourself unless you want extras.
 
 ```ts
-import { CreditCardLoggerFilter, LoggerService, SensitiveNameLoggerFilter } from '@mu-ts/logger';
+import { LoggerService } from '@mu-ts/logger';
 
-LoggerService.registerFilter(new CreditCardLoggerFilter());
-LoggerService.registerFilter(new SensitiveNameLoggerFilter());
+// Optional: add another filter on top of the org defaults
+LoggerService.registerFilter(myCustomFilter);
 ```
 
 `CreditCardLoggerFilter` replaces values that look like card or bank numbers with `>>> REDACTED <<<`.
 
-`SensitiveNameLoggerFilter` redacts a value when the field name looks like `password`, `secret`, `cardNumber`, or another name on its denylist.
+`SensitiveNameLoggerFilter` redacts a value when the field name looks like `password`, `secret`, `token`, `cardNumber`, or another name on its denylist.
 
-You can pass a filter list as the second argument to `LoggerService.named()`. That list replaces the global filters for that logger. It does not merge with them. Pass the full set you need.
+You can pass a filter list as the second argument to `LoggerService.named()`. That list replaces the global filters for that logger. It does not merge with them. Pass the full set you need. Pass `[]` to disable filters for that logger.
 
-**Limitation.** Filters run only on leaf values inside `data`. They do not redact `msg` or `err`. Do not put PAN, tokens, or secrets in the message string. A child logger does not inherit the parent filters.
+Redaction walks the whole statement: `msg`, `err`, adornments, and `data`. Do not put PAN, tokens, or secrets in fields on purpose. Filters are defense in depth.
 
-4.0 is planned to redact the whole event.
+A child logger does not inherit the parent filters yet. That lands with context inheritance in a later 4.0 phase.
 
 ## Choose a level
 
@@ -167,8 +167,8 @@ Put duration in a metric instead.
 ## Migrate toward 4.0
 
 1. Keep `LoggerService.named()` until `MUTS` ships.
-2. Register both filters at process start.
-3. Destructure `data` and keep secrets out of `msg`.
+2. Rely on default org filters, or pass an explicit list when you need a different set.
+3. Destructure `data` and keep secrets out of fields on purpose.
 4. Drive levels with `LOG_LEVEL` and class names. Use `!` only when you must override a coded level.
 5. When 4.0 lands, switch constructors to `MUTS.logger` and `MUTS.metrics`.
 6. Expect compact JSON and `fmt: muts-v4` on modern lines. The call shape of `func`, message, and fields stays.

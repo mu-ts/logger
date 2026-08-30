@@ -228,5 +228,21 @@ describe('ConsoleLogger', () => {
       expect(boot.fmt).toBe(MUTS_LOG_FORMAT);
       expect(boot.msg).toBe('@mu-ts/logger ready');
     });
+
+    it('redacts PAN values in msg as well as data', () => {
+      logger.info('settle()', 'rejected 4111111111111111', { note: 'ok' });
+
+      const payloadLines: string[] = consoleLogSpy.mock.calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => line.includes('rejected'));
+
+      const statement: {
+        msg?: string;
+        data?: { note?: string };
+      } = JSON.parse(payloadLines[0]) as { msg?: string; data?: { note?: string } };
+
+      expect(statement.msg).toBe('rejected >>> REDACTED <<<');
+      expect(statement.data?.note).toBe('ok');
+    });
   });
 });

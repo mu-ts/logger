@@ -2,7 +2,7 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Phase 2 (compact JSON, boot marker, `LOG_PRETTY`) on `feat/logger-pipeline-json`. Docs redesign is on `docs/logger-4x-redesign`. Phase 1 tooling is complete on `feat/logger-tooling`.
+**Status:** Phase 3 (whole-tree redaction, org filters default-on) on `feat/logger-redaction`. Phase 2 compact JSON is on `feat/logger-pipeline-json`. Docs redesign is on `docs/logger-4x-redesign`. Phase 1 tooling is complete on `feat/logger-tooling`.
 **Package:** `@mu-ts/logger` 3.2.3, GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
 **Related:** [Logging standards v2](./logging-standards-v2.md)
 
@@ -72,8 +72,8 @@ Services still on Lambda `nodejs20.x` migrate the runtime first. They do not get
 Each phase ends in a check. Nothing publishes to npm until phase 6.
 
 1. Tooling. Done on `feat/logger-tooling` and this stack.
-2. Pipeline, compact JSON, boot marker, and `LOG_PRETTY`. In progress on `feat/logger-pipeline-json`.
-3. Whole-tree redaction. Org filters on by default.
+2. Pipeline, compact JSON, boot marker, and `LOG_PRETTY`. Done on `feat/logger-pipeline-json`.
+3. Whole-tree redaction. Org filters on by default. In progress on `feat/logger-redaction`.
 4. AsyncLocalStorage context. Child loggers inherit filters and adornments.
 5. `MUTS` sugar, slimmer factory, and the Metrics facade.
 6. Optional Pino peer. README and standards finalized. Publish `4.0.0`.

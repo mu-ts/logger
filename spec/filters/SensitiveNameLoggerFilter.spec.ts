@@ -18,6 +18,10 @@ describe('SensitiveNameLoggerFilter', () => {
       'card',
       'password',
       'secret',
+      'token',
+      'authorization',
+      'cvv',
+      'api-key',
     ];
 
     dangerousFieldNames.forEach((fieldName) => {

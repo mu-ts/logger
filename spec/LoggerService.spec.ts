@@ -130,5 +130,22 @@ describe('LoggerService', () => {
         'A named logger requires a name as a part of the LoggerConfig.',
       );
     });
+
+    it('applies org filters by default without registerFilter', () => {
+      LoggerService.resetFiltersForTests();
+      LoggerService.setLoggerFactory({
+        newLogger: (_options, filters) => {
+          expect(filters?.length).toBeGreaterThanOrEqual(2);
+          expect(filters?.some((filter) => filter.constructor.name === 'CreditCardLoggerFilter')).toBe(true);
+          expect(filters?.some((filter) => filter.constructor.name === 'SensitiveNameLoggerFilter')).toBe(true);
+          return {
+            getLevel: () => 'info',
+            setLevel: () => undefined,
+          } as unknown as Logger;
+        },
+      });
+
+      LoggerService.named('OrgFilterDefaultCheck');
+    });
   });
 });

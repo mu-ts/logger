@@ -1,4 +1,5 @@
 import { emitBootMarkerOnce, stringifyLogLine } from '../emit/format';
+import { redactDeep } from '../emit/redact';
 import { Logger, LoggerFactory, LoggerFilter, LogLevelString } from '../index';
 import { LoggerConfig } from '../interfaces/LoggerConfig';
 import { LoggerStatement } from '../interfaces/LoggerStatement';
@@ -215,48 +216,9 @@ export class ConsoleLogger implements Logger {
       }
     }
 
-    if (statement.data || statement.msg) {
-      /**
-       * If a deep clone is not done of the objects then there is a risk of
-       * modifying a logged object during filtering of logged out data.
-       */
-      if (statement.data) statement.data = this.deepCopy(statement.data) as Record<string, unknown>;
-      // if (this.filters) this.filters.forEach((filter: LoggerFilter) => filter.filter(statement));
-    }
-    return this.readableOutput(statement); // re-order output for readability
-  }
-
-  /**
-   *
-   * @param target to create a clone of.
-   */
-  private deepCopy(target: unknown): unknown {
-    /**
-     * This is pretty heavy-handed. We can update this to a more efficient
-     * algorithm if a performance issue is located with it.
-     */
-    return JSON.parse(this.serialize<Record<string, unknown>>(target as Record<string, unknown>));
-  }
-
-  private serialize<T>(object: T): string {
-    const serialized: string = JSON.stringify(
-      object,
-      (name: string, value: unknown): unknown => {
-        if (!this.filters) return value;
-        if (typeof value === 'object'
-          || (typeof value !== 'string' && typeof value !== 'number')) return value;
-
-        let newValue: unknown = value;
-        for (const filter of this.filters) {
-          if (String(newValue).includes('REDACTED')) return newValue;
-          /* Filter out redacted fields. */
-          newValue = filter.redact({ fieldName: name, value: newValue });
-        }
-        return newValue;
-      },
-      undefined,
-    );
-    return serialized;
+    const { at, ...toRedact } = statement;
+    const redacted: Omit<LoggerStatement, 'at'> = redactDeep(toRedact, this.filters);
+    return this.readableOutput({ ...redacted, at });
   }
 
   private static toString(statement: LoggerStatement): string {

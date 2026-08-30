@@ -1,4 +1,6 @@
 import { ConsoleLoggerFactory } from './console/ConsoleLoggerFactory';
+import { CreditCardLoggerFilter } from './filters/CreditCardLoggerFilter';
+import { SensitiveNameLoggerFilter } from './filters/SensitiveNameLoggerFilter';
 import { DefaultLevels } from './interfaces/DefaultLevels';
 
 import { Logger, LoggerConfig, LoggerFactory, LoggerFilter, LogLevelString } from './index';
@@ -19,6 +21,8 @@ export class LoggerService {
 
   private static filters?: LoggerFilter[];
 
+  private static orgFiltersEnsured: boolean = false;
+
   /**
    *
    * @param filter will look at the value, attributes or contents of a statement and
@@ -26,6 +30,7 @@ export class LoggerService {
    *               data like passwords, credit cards or secrets.
    */
   public static registerFilter(filter: LoggerFilter): void {
+    this.ensureOrgFilters();
     if (!this.filters) this.filters = [];
     this.filters.push(filter);
   }
@@ -64,6 +69,8 @@ export class LoggerService {
    * @param options optional attributes to attach to the logging instance.
    */
   public static named(_options: string | LoggerConfig, filters?: LoggerFilter[]): Logger {
+    this.ensureOrgFilters();
+
     const options: LoggerConfig = typeof _options === 'string' ? { name: _options } : _options;
     const { name } = options;
 
@@ -100,7 +107,8 @@ export class LoggerService {
         this.loggerFactory = new ConsoleLoggerFactory();
       }
 
-      logger = this.loggerFactory.newLogger({ name, level, adornments: options.adornments }, filters || this.filters);
+      const activeFilters: LoggerFilter[] | undefined = filters ?? this.filters;
+      logger = this.loggerFactory.newLogger({ name, level, adornments: options.adornments }, activeFilters);
 
       this.cache[safeName] = logger;
     }
@@ -113,6 +121,35 @@ export class LoggerService {
     }
 
     return logger;
+  }
+
+  /**
+   * Reset filter state between tests.
+   */
+  public static resetFiltersForTests(): void {
+    this.filters = undefined;
+    this.orgFiltersEnsured = false;
+  }
+
+  /**
+   * Register CreditCard and SensitiveName filters once. Call sites may still
+   * pass an explicit filter list to named() to replace the globals for that logger.
+   */
+  private static ensureOrgFilters(): void {
+    if (this.orgFiltersEnsured) {
+      return;
+    }
+    this.orgFiltersEnsured = true;
+    if (!this.filters) {
+      this.filters = [];
+    }
+    const names: Set<string> = new Set(this.filters.map((filter: LoggerFilter) => filter.constructor.name));
+    if (!names.has(CreditCardLoggerFilter.name)) {
+      this.filters.push(new CreditCardLoggerFilter());
+    }
+    if (!names.has(SensitiveNameLoggerFilter.name)) {
+      this.filters.push(new SensitiveNameLoggerFilter());
+    }
   }
 
   /**
