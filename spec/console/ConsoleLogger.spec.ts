@@ -57,6 +57,25 @@ describe('ConsoleLogger', () => {
       const childLogger = logger.child('child');
       expect(childLogger).not.toBeNull();
     });
+
+    it('inherits filters and adornments', () => {
+      const parent = new ConsoleLogger(
+        { name: 'SettleService', level: 'info', adornments: { app: 'payments' } },
+        mockFactory,
+        mockFilters,
+      );
+
+      parent.child('request');
+
+      expect(mockFactory.newLogger).toHaveBeenCalledWith(
+        {
+          name: 'SettleService.request',
+          level: 'info',
+          adornments: { app: 'payments' },
+        },
+        mockFilters,
+      );
+    });
   });
 
   describe('start and stop', () => {

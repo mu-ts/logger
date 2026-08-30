@@ -49,5 +49,42 @@ describe('emit/redact', () => {
 
     expect(output.err.message).toContain('>>> REDACTED <<<');
     expect(output.err.message).not.toContain('4111111111111111');
+    expect(output.err.stack).not.toContain('4111111111111111');
+  });
+
+  it('still redacts when the value already contains REDACTED', () => {
+    const output = redactDeep({
+      msg: 'REDACTED earlier; pan 4111111111111111',
+      data: { password: 'REDACTED?? hunter2' },
+    }, filters);
+
+    expect(output.msg).not.toContain('4111111111111111');
+    expect(output.data.password).toBe('>>> REDACTED <<<');
+  });
+
+  it('redacts object and array values under sensitive keys', () => {
+    const output = redactDeep({
+      data: {
+        authorization: ['Bearer supersecret'],
+        password: { value: 'hunter2' },
+        token: 'plainsecret',
+      },
+    }, filters);
+
+    expect(output.data.authorization).toBe('>>> REDACTED <<<');
+    expect(output.data.password).toBe('>>> REDACTED <<<');
+    expect(output.data.token).toBe('>>> REDACTED <<<');
+  });
+
+  it('handles circular references without throwing', () => {
+    const cycle: Record<string, unknown> = { avid: 'av_1' };
+    cycle.self = cycle;
+
+    const output = redactDeep({ data: cycle }, filters) as {
+      data: { avid: string; self: string };
+    };
+
+    expect(output.data.avid).toBe('av_1');
+    expect(output.data.self).toBe('[Circular]');
   });
 });

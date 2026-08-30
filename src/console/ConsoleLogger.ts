@@ -24,17 +24,15 @@ export class ConsoleLogger implements Logger {
   }
 
   /**
-   *
-   * @param _options to create the child logger with. If only a string is provided the
-   *        parents logging level is used.
+   * @param name child logger name segment
+   * @param options optional level and adornment overrides
    */
-  public child(_options: string | LoggerConfig): Logger {
-    const options: LoggerConfig = typeof _options === 'string' ? { name: _options } : _options;
-    const childName: string = options.name || `${this.name}.child`;
+  public child(name: string, options?: LoggerConfig): Logger {
     return this.loggerFactory.newLogger({
-      name: `${this.name}.${childName}`,
-      level: typeof options !== 'string' ? options.level || this.level : this.level,
-    });
+      name: `${this.name}.${name}`,
+      level: options?.level || this.level,
+      adornments: options?.adornments ?? this.adornments,
+    }, this.filters);
   }
 
   public start(label: string): void {

@@ -99,11 +99,13 @@ LoggerService.registerFilter(myCustomFilter);
 
 `SensitiveNameLoggerFilter` redacts a value when the field name looks like `password`, `secret`, `token`, `cardNumber`, or another name on its denylist.
 
-You can pass a filter list as the second argument to `LoggerService.named()`. That list replaces the global filters for that logger. It does not merge with them. Pass the full set you need. Pass `[]` to disable filters for that logger.
+You can pass extra filters as the second argument to `LoggerService.named()`. Those filters are merged with the org defaults. Org CreditCard and SensitiveName filters always apply. Passing `[]` does not disable them.
 
-Redaction walks the whole statement: `msg`, `err`, adornments, and `data`. Do not put PAN, tokens, or secrets in fields on purpose. Filters are defense in depth.
+After the first `named()` call for a logger name, later calls cannot change filters or adornments. They may still change the level. A second call that passes filters or adornments throws.
 
-A child logger does not inherit the parent filters yet. That lands with context inheritance in a later 4.0 phase.
+Redaction walks the whole statement: `msg`, `err`, adornments, and `data`. Sensitive field names redact the entire value, including objects and arrays (for example `authorization: ['Bearer …']`). Do not put PAN, tokens, or secrets in fields on purpose. Filters are defense in depth.
+
+Child loggers inherit the parent filters and adornments.
 
 ## Choose a level
 
@@ -167,7 +169,7 @@ Put duration in a metric instead.
 ## Migrate toward 4.0
 
 1. Keep `LoggerService.named()` until `MUTS` ships.
-2. Rely on default org filters, or pass an explicit list when you need a different set.
+2. Rely on default org filters. Extra filters on `named()` merge with them; they do not replace them.
 3. Destructure `data` and keep secrets out of fields on purpose.
 4. Drive levels with `LOG_LEVEL` and class names. Use `!` only when you must override a coded level.
 5. When 4.0 lands, switch constructors to `MUTS.logger` and `MUTS.metrics`.

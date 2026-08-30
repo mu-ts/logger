@@ -67,6 +67,7 @@ export class LoggerService {
    *
    * @param name to grant this logger.
    * @param options optional attributes to attach to the logging instance.
+   * @param filters optional extra filters merged with org defaults. Org filters always apply.
    */
   public static named(_options: string | LoggerConfig, filters?: LoggerFilter[]): Logger {
     this.ensureOrgFilters();
@@ -99,41 +100,58 @@ export class LoggerService {
 
     let logger: Logger | undefined = this.cache[safeName];
 
-    if (!logger) {
-      /**
-       * Default to the lightweight internal logger factory implementation.
-       */
-      if (!this.loggerFactory) {
-        this.loggerFactory = new ConsoleLoggerFactory();
+    if (logger) {
+      if (filters !== undefined) {
+        throw new Error(
+          `Logger '${name}' already exists; filters cannot change after the first named() call.`,
+        );
       }
-
-      const activeFilters: LoggerFilter[] | undefined = filters ?? this.filters;
-      logger = this.loggerFactory.newLogger({ name, level, adornments: options.adornments }, activeFilters);
-
-      this.cache[safeName] = logger;
+      if (options.adornments !== undefined) {
+        throw new Error(
+          `Logger '${name}' already exists; adornments cannot change after the first named() call.`,
+        );
+      }
+      if (logger.getLevel() !== level) {
+        logger.setLevel(level);
+      }
+      return logger;
     }
 
-    /**
-     * Sets, or re-sets, the logging level for the logger.
-     */
-    if (logger.getLevel() !== level) {
-      logger.setLevel(level);
+    if (!this.loggerFactory) {
+      this.loggerFactory = new ConsoleLoggerFactory();
     }
 
+    const activeFilters: LoggerFilter[] = this.mergeFilters(filters);
+    logger = this.loggerFactory.newLogger({ name, level, adornments: options.adornments }, activeFilters);
+    this.cache[safeName] = logger;
     return logger;
   }
 
   /**
-   * Reset filter state between tests.
+   * Reset filter, cache, factory, and level state between tests.
    */
   public static resetFiltersForTests(): void {
     this.filters = undefined;
     this.orgFiltersEnsured = false;
+    this.cache = {};
+    this.loggerFactory = undefined;
+    this.defaultLevels = undefined;
   }
 
   /**
-   * Register CreditCard and SensitiveName filters once. Call sites may still
-   * pass an explicit filter list to named() to replace the globals for that logger.
+   * Org CreditCard and SensitiveName filters always apply. Extra filters append.
+   */
+  private static mergeFilters(extra?: LoggerFilter[]): LoggerFilter[] {
+    this.ensureOrgFilters();
+    const org: LoggerFilter[] = this.filters ?? [];
+    if (!extra?.length) {
+      return org;
+    }
+    return [...org, ...extra];
+  }
+
+  /**
+   * Register CreditCard and SensitiveName filters once.
    */
   private static ensureOrgFilters(): void {
     if (this.orgFiltersEnsured) {
@@ -143,11 +161,16 @@ export class LoggerService {
     if (!this.filters) {
       this.filters = [];
     }
-    const names: Set<string> = new Set(this.filters.map((filter: LoggerFilter) => filter.constructor.name));
-    if (!names.has(CreditCardLoggerFilter.name)) {
+    const hasCreditCard: boolean = this.filters.some(
+      (filter: LoggerFilter) => filter instanceof CreditCardLoggerFilter,
+    );
+    const hasSensitiveName: boolean = this.filters.some(
+      (filter: LoggerFilter) => filter instanceof SensitiveNameLoggerFilter,
+    );
+    if (!hasCreditCard) {
       this.filters.push(new CreditCardLoggerFilter());
     }
-    if (!names.has(SensitiveNameLoggerFilter.name)) {
+    if (!hasSensitiveName) {
       this.filters.push(new SensitiveNameLoggerFilter());
     }
   }
@@ -166,7 +189,10 @@ export class LoggerService {
 
       for (const config of configs) {
         const [_levelName, _levelType]: string[] = config.split(' ');
-        this.defaultLevels[_levelName] = _levelType?.toLowerCase() as LogLevelString;
+        const key: string = _levelName?.toLowerCase();
+        if (key) {
+          this.defaultLevels[key] = _levelType?.toLowerCase() as LogLevelString;
+        }
       }
     }
 

@@ -1,11 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { LoggerService, type Logger, type LoggerFactory, type LogLevelString } from '../src';
+import {
+  CreditCardLoggerFilter,
+  LoggerService,
+  SensitiveNameLoggerFilter,
+  type Logger,
+  type LoggerFactory,
+  type LoggerFilter,
+  type LogLevelString,
+} from '../src';
 import { MockLoggerFactory } from './mock/MockLoggerFactory';
 
-process.env.LOG_LEVEL = 'info;TestForTrace trace;TestForDebug debug;TestForInfo info;TestForWarn warn;TestForError error;TestForFattal fatal;';
+process.env.LOG_LEVEL = 'info;TestForTrace trace;TestForDebug debug;TestForInfo info;TestForWarn warn;TestForError error;TestForFatal fatal;';
 
 describe('LoggerService', () => {
+  beforeEach(() => {
+    LoggerService.resetFiltersForTests();
+  });
   describe('setLoggerFactory()', () => {
     it('set a valid LoggerFactory', () => {
       expect(() => LoggerService.setLoggerFactory(new MockLoggerFactory())).not.toThrow();
@@ -115,12 +126,24 @@ describe('LoggerService', () => {
     it('named "test5", at error level', () => newNamedLogger('test5', 'error'));
     it('named "test6", at fatal level', () => newNamedLogger('test6', 'fatal'));
 
-    it('named "TestForTrace" with LOG_LEVEL default of trace', () => newNamedLogger('TestForTrace', 'trace'));
-    it('named "TestForDebug" with LOG_LEVEL default of debug', () => newNamedLogger('TestForDebug', 'debug'));
-    it('named "TestForInfo" with LOG_LEVEL default of info', () => newNamedLogger('TestForInfo', 'info'));
-    it('named "TestForWarn" with LOG_LEVEL default of warn', () => newNamedLogger('TestForWarn', 'warn'));
-    it('named "TestForError" with LOG_LEVEL default of error', () => newNamedLogger('TestForError', 'error'));
-    it('named "TestForFatal" with LOG_LEVEL default of fatal', () => newNamedLogger('TestForFatal', 'fatal'));
+    it('reads TestForTrace level from LOG_LEVEL', () => {
+      expect(LoggerService.named('TestForTrace').getLevel()).toBe('trace');
+    });
+    it('reads TestForDebug level from LOG_LEVEL', () => {
+      expect(LoggerService.named('TestForDebug').getLevel()).toBe('debug');
+    });
+    it('reads TestForInfo level from LOG_LEVEL', () => {
+      expect(LoggerService.named('TestForInfo').getLevel()).toBe('info');
+    });
+    it('reads TestForWarn level from LOG_LEVEL', () => {
+      expect(LoggerService.named('TestForWarn').getLevel()).toBe('warn');
+    });
+    it('reads TestForError level from LOG_LEVEL', () => {
+      expect(LoggerService.named('TestForError').getLevel()).toBe('error');
+    });
+    it('reads TestForFatal level from LOG_LEVEL', () => {
+      expect(LoggerService.named('TestForFatal').getLevel()).toBe('fatal');
+    });
 
     it('should throw exception when name is missing', () => {
       expect(() => LoggerService.named({})).toThrow(
@@ -132,12 +155,12 @@ describe('LoggerService', () => {
     });
 
     it('applies org filters by default without registerFilter', () => {
-      LoggerService.resetFiltersForTests();
+      expect.assertions(3);
       LoggerService.setLoggerFactory({
         newLogger: (_options, filters) => {
           expect(filters?.length).toBeGreaterThanOrEqual(2);
-          expect(filters?.some((filter) => filter.constructor.name === 'CreditCardLoggerFilter')).toBe(true);
-          expect(filters?.some((filter) => filter.constructor.name === 'SensitiveNameLoggerFilter')).toBe(true);
+          expect(filters?.some((filter) => filter instanceof CreditCardLoggerFilter)).toBe(true);
+          expect(filters?.some((filter) => filter instanceof SensitiveNameLoggerFilter)).toBe(true);
           return {
             getLevel: () => 'info',
             setLevel: () => undefined,
@@ -146,6 +169,35 @@ describe('LoggerService', () => {
       });
 
       LoggerService.named('OrgFilterDefaultCheck');
+    });
+
+    it('keeps org filters when an extra filter list is passed', () => {
+      const seen: LoggerFilter[][] = [];
+      LoggerService.setLoggerFactory({
+        newLogger: (_options, filters) => {
+          seen.push(filters ?? []);
+          return {
+            getLevel: () => 'info',
+            setLevel: () => undefined,
+          } as unknown as Logger;
+        },
+      });
+
+      class ExtraFilter {
+        public redact({ value }: { value?: unknown }): unknown {
+          return value;
+        }
+      }
+
+      LoggerService.named('MergeOrgFilters', [new ExtraFilter() as unknown as LoggerFilter]);
+      expect(seen[0].length).toBeGreaterThanOrEqual(3);
+      expect(seen[0].some((filter) => filter instanceof CreditCardLoggerFilter)).toBe(true);
+    });
+
+    it('throws when filters change after the first named() call', () => {
+      LoggerService.setLoggerFactory(new MockLoggerFactory());
+      LoggerService.named('CacheFilterLock');
+      expect(() => LoggerService.named('CacheFilterLock', [])).toThrow(/filters cannot change/);
     });
   });
 });
