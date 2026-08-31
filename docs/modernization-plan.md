@@ -2,8 +2,8 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Phase 3 (whole-tree redaction, org filters default-on) on `feat/logger-redaction`. Phase 2 compact JSON is on `feat/logger-pipeline-json`. Docs redesign is on `docs/logger-4x-redesign`. Phase 1 tooling is complete on `feat/logger-tooling`.
-**Package:** `@mu-ts/logger` 3.2.3, GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
+**Status:** Integration line is `v4-beta` (`4.0.0-beta.0`). Phase 3 redaction + Phase 2 compact JSON + Phase 1 tooling are on that tip. Later phases PR into `v4-beta`. `master` stays on 3.2.x until promote.
+**Package:** `@mu-ts/logger` `4.0.0-beta.0` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
 **Related:** [Logging standards v2](./logging-standards-v2.md)
 
 ## Why 4.x redesigns the facade
@@ -94,8 +94,8 @@ A required Pino dependency would add weight to every Lambda. The optional peer a
 2. Node 24 primary and a 22.13+ floor.
 3. Optional peer emit engine, and zero required runtime deps when the peer is absent.
 4. Metrics ship thin. Traces and audit are contracts. 4.0 does not include full backends for those two.
-5. No npm publish until `4.0.0`.
+5. Prereleases on `v4-beta` under npm dist-tag `beta` only. Promote metadata `4.0.0` to `master` / `latest` after canary soak. Never publish a prerelease as `latest`.
 
 ## Where the work sits
 
-Docs redesign is in progress on `docs/logger-4x-redesign`. Phase 1 tooling is complete on the parent branch. A wiki mirror is optional.
+Docs redesign is folded into `v4-beta`. Phase 1–3 code is on that branch. A wiki mirror is optional.

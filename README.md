@@ -10,13 +10,19 @@ This page is the how-to for the package API. Level policy, what to log, and PCI 
 
 Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is the floor. Node 20 is not supported.
 
+**Stable (`latest`):** still `3.2.3` until 4.0.0 promotes.
+
+**4.x beta (this branch):** install an exact prerelease. Do not float on `@beta` alone in canaries:
+
 ```bash
-npm install @mu-ts/logger
+npm install -E @mu-ts/logger@4.0.0-beta.0
 ```
+
+See [CHANGELOG.md](CHANGELOG.md) for breaking changes vs 3.2.3 and the promote checklist.
 
 ## Create a class logger
 
-`LoggerService.named()` is the working API in 3.2.3. Pass the class name so `LOG_LEVEL` can target that logger.
+`LoggerService.named()` is the working API on 4.0.0-beta. Pass the class name so `LOG_LEVEL` can target that logger.
 
 ```ts
 import { Logger, LoggerService } from '@mu-ts/logger';
@@ -40,11 +46,11 @@ A string that ends with `()` becomes `func`. The next string becomes `msg`. Plai
 this.logger.error('settle()', 'capture failed', error, { avid, provider });
 ```
 
-`LoggerService.named('SettleService')` is the same call with a fixed name. Keep using `named()` until 4.0 ships.
+`LoggerService.named('SettleService')` is the same call with a fixed name. Keep using `named()` until `MUTS` ships.
 
-## Coming in 4.0
+## Coming later in 4.0
 
-`MUTS` is not exported in 3.2.3. The next block is the intended 4.0 usage. You cannot import `MUTS` today.
+`MUTS` is not exported in this beta. The next block is the intended facade. You cannot import `MUTS` yet.
 
 ```ts
 import { MUTS } from '@mu-ts/logger';
@@ -136,7 +142,7 @@ if (this.logger.isTrace()) {
 
 ## Record metrics
 
-Rates, counts, and latency belong in metrics, not INFO lines. `MUTS.metrics` is the 4.0 helper. It is not in 3.2.3.
+Rates, counts, and latency belong in metrics, not INFO lines. `MUTS.metrics` is the planned 4.0 helper. It is not in this beta.
 
 ```ts
 this.metrics = MUTS.metrics(this.constructor.name);
@@ -154,7 +160,7 @@ Default emit is one compact JSON object per line. Every line includes `"fmt": "m
 
 Set `LOG_PRETTY=1` (or `true` / `yes`) for indented JSON on your laptop. Do not use pretty print in production. CloudWatch stores each indented statement as several lines.
 
-npm `3.2.3` still pretty-prints. Compact emit lands on the 4.0 line (this stack). Do not write Insights queries that assume pretty multiline output once you move to 4.0.
+npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not write Insights queries that assume pretty multiline output on the 4.x line.
 
 ## Skip decorators in integration
 

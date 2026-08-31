@@ -28,7 +28,41 @@ jobs:
           registry-url: https://registry.npmjs.org/
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - run: npm publish
+      - name: Resolve npm dist-tag
+        id: dist
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ "${VERSION}" == *-* ]]; then
+            if [[ "${VERSION}" == *alpha* ]]; then
+              TAG=alpha
+            else
+              TAG=beta
+            fi
+          else
+            TAG=latest
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved ${VERSION} -> dist-tag ${TAG}"
+      - name: Guard prerelease never hits latest
+        run: |
+          VERSION="${{ steps.dist.outputs.version }}"
+          TAG="${{ steps.dist.outputs.tag }}"
+          if [[ "${VERSION}" == *-* && "${TAG}" == "latest" ]]; then
+            echo "::error::Prerelease ${VERSION} must not publish under dist-tag latest"
+            exit 1
+          fi
+          if [[ "${VERSION}" != *-* && "${TAG}" != "latest" ]]; then
+            echo "::error::Stable ${VERSION} must publish under dist-tag latest"
+            exit 1
+          fi
+          if [[ "${VERSION}" == *-* ]]; then
+            PUBLISH_CFG_TAG="$(node -p "require('./package.json').publishConfig?.tag ?? ''")"
+            if [[ "${PUBLISH_CFG_TAG}" == "latest" || -z "${PUBLISH_CFG_TAG}" ]]; then
+              echo "::error::Prerelease requires publishConfig.tag of beta (or alpha), got '${PUBLISH_CFG_TAG}'"
+              exit 1
+            fi
+          fi
+      - run: npm publish --tag ${{ steps.dist.outputs.tag }}
         env:
           NODE_AUTH_TOKEN: ${{secrets.npm_token}}

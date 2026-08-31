@@ -32,5 +32,5 @@ Two drafts for review (canonical in mu-ts/logger repo):
 2) Logging standards v2 (sparse INFO, ERROR = actionable, logs vs metrics vs traces vs audit)
    → docs/logging-standards-v2.md
 
-Ask: approve multi-signal facade + greener 4.x breaks + Node engines + no npm publish until 4.0.0.
+Ask: approve multi-signal facade + greener 4.x breaks + Node engines + beta canaries on dist-tag beta (exact pin) before promoting 4.0.0 to latest.
 ```
