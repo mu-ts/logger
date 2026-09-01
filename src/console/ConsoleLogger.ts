@@ -1,8 +1,12 @@
 import { emitBootMarkerOnce, stringifyLogLine } from '../emit/format';
-import { redactDeep } from '../emit/redact';
-import { Logger, LoggerFactory, LoggerFilter, LogLevelString } from '../index';
-import { LoggerConfig } from '../interfaces/LoggerConfig';
-import { LoggerStatement } from '../interfaces/LoggerStatement';
+import { applyAdornments, sealLogStatement } from '../emit/pipeline';
+import type { Logger } from '../interfaces/Logger';
+import type { LoggerConfig } from '../interfaces/LoggerConfig';
+import type { LoggerFactory } from '../interfaces/LoggerFactory';
+import type { LoggerFilter } from '../interfaces/LoggerFilter';
+import type { LoggerStatement } from '../interfaces/LoggerStatement';
+import type { LogLevelString } from '../interfaces/LogLevelString';
+import { LoggerService } from '../LoggerService';
 import { MUTS_LOG_FORMAT } from '../packageMeta';
 
 export class ConsoleLogger implements Logger {
@@ -14,7 +18,7 @@ export class ConsoleLogger implements Logger {
 
   constructor(
     { name, level = 'info', adornments }: LoggerConfig,
-    private readonly loggerFactory: LoggerFactory,
+    _loggerFactory: LoggerFactory,
     private readonly filters?: LoggerFilter[],
   ) {
     if (!name) throw new Error('Name must be provided in the options for a new ConsoleLogger.');
@@ -24,15 +28,19 @@ export class ConsoleLogger implements Logger {
   }
 
   /**
+   * Route children through LoggerService.named so LOG_LEVEL name tokens apply.
+   * Org filters are applied at construct time. Extra parent filters are not
+   * re-merged here; registerFilter only affects loggers created after it.
+   *
    * @param name child logger name segment
    * @param options optional level and adornment overrides
    */
   public child(name: string, options?: LoggerConfig): Logger {
-    return this.loggerFactory.newLogger({
+    return LoggerService.named({
       name: `${this.name}.${name}`,
-      level: options?.level || this.level,
+      level: options?.level,
       adornments: options?.adornments ?? this.adornments,
-    }, this.filters);
+    });
   }
 
   public start(label: string): void {
@@ -141,28 +149,29 @@ export class ConsoleLogger implements Logger {
    */
   private toStatement(level: LogLevelString, ...params: unknown[]): LoggerStatement {
     const statement: LoggerStatement = params
-      .filter((param: unknown) => param !== undefined)
+      .filter((param: unknown) => param !== undefined && param !== null)
       .reduce((accumulator: LoggerStatement, param: unknown): LoggerStatement => {
         if (!accumulator.at) accumulator.at = new Date();
 
-        if (!accumulator.clazz) {
-          if (typeof param !== 'string' && (param as LoggerStatement).clazz) {
-            accumulator.clazz = `${(param as LoggerStatement).clazz}`;
+        if (!accumulator.clazz && typeof param === 'object') {
+          const maybeClazz: unknown = (param as LoggerStatement).clazz;
+          if (typeof maybeClazz === 'string' || typeof maybeClazz === 'number') {
+            accumulator.clazz = `${maybeClazz}`;
           }
         }
 
         if (!accumulator.func) {
           if (typeof param === 'string' && param.endsWith('()')) accumulator.func = param;
-          else if ((param as LoggerStatement).func) {
+          else if (typeof param === 'object' && (param as LoggerStatement).func) {
             accumulator.func = `${(param as LoggerStatement).func}`;
           }
         }
 
         if (!accumulator.msg) {
           if (typeof param === 'string' && !param.endsWith('()')) accumulator.msg = param;
-          else if ((param as LoggerStatement).msg) {
+          else if (typeof param === 'object' && (param as LoggerStatement).msg) {
             accumulator.msg = `${(param as LoggerStatement).msg}`;
-          } else if ((param as Error).message) {
+          } else if (typeof param === 'object' && (param as Error).message) {
             accumulator.msg = `${(param as Error).message}`;
           }
         }
@@ -176,19 +185,20 @@ export class ConsoleLogger implements Logger {
             },
             ...param,
           };
-          if (!accumulator.err) accumulator.err = anError;
-          else if (accumulator.err) {
+          if (accumulator.errs) {
+            accumulator.errs.push(anError);
+          } else if (accumulator.err) {
             accumulator.errs = [accumulator.err, anError];
             delete accumulator.err;
-          } else if (accumulator.errs) {
-            accumulator.errs.push(anError);
+          } else {
+            accumulator.err = anError;
           }
-        } else if (param && typeof param === 'object') {
+        } else if (param !== null && typeof param === 'object') {
           if (!accumulator.data) accumulator.data = {};
-          const name: string = param.constructor.name;
-          if (name === 'Object') accumulator.data = { ...accumulator.data, ...param };
+          const ctorName: string = param.constructor.name;
+          if (ctorName === 'Object') accumulator.data = { ...accumulator.data, ...param };
           else {
-            accumulator.data[name] = { ...param };
+            accumulator.data[ctorName] = { ...param };
           }
         }
 
@@ -199,24 +209,8 @@ export class ConsoleLogger implements Logger {
     statement.level = level;
     statement.fmt = MUTS_LOG_FORMAT;
 
-    /**
-     * Force attributes on the statement output, that are defined as adornments to the logging
-     * statement. This violates the LoggerStatement interface, by design, as the interface is
-     * defined as the 'standard' LoggerStatement and adornments are there as static values
-     * to attach to each statement as an additional marker. I don't want to explicitly open
-     * up the LoggerStatement interface to allow any possible value, as it will become a
-     * meaningless interface.
-     */
-    if (this.adornments) {
-      const adorned: LoggerStatement & Record<string, string> = statement as LoggerStatement & Record<string, string>;
-      for (const key of Object.keys(this.adornments)) {
-        adorned[key] = this.adornments[key];
-      }
-    }
-
-    const { at, ...toRedact } = statement;
-    const redacted: Omit<LoggerStatement, 'at'> = redactDeep(toRedact, this.filters);
-    return this.readableOutput({ ...redacted, at });
+    const adorned: LoggerStatement = applyAdornments(statement, this.adornments);
+    return this.readableOutput(sealLogStatement(adorned, this.filters));
   }
 
   private static toString(statement: LoggerStatement): string {

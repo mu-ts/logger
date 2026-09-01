@@ -2,6 +2,41 @@
 
 All notable changes to this project are documented here.
 
+## [4.0.0-beta.1] — 2026-09-01
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.
+
+### Install (canary)
+
+Pin an exact version. Do not float on `@beta` alone in a payment-path service:
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.1
+```
+
+### Added
+
+- `sealLogStatement` redacts the full statement, including string-like `at`, before console sees it.
+- Reserved adornment keys (`level`, `name`, `fmt`, `msg`, `at`, `err`, `errs`, `data`, `func`, `clazz`) cannot overwrite the envelope.
+- Buffer / typed-array values emit `[binary Nb]`. Map and Set emit size markers. Shared object refs are cloned, not treated as circular.
+- Field-name matching strips non-alphanumerics then lowercases. `x-api-key`, `cookie`, `userPassword`, `clientSecret`, and `card_number` redact. `idempotencyKey`, `tokenType`, and `publicKey` do not.
+- Bare digit runs redact only when Luhn-valid. Dotted PANs redact. 13-digit epoch timestamps do not.
+- `publish-beta` script: `prepublishOnly` then `npm publish --tag beta`.
+
+### Changed
+
+- `LoggerService.named` with the same adornments JSON and extra filter count returns the cached logger. It throws only when those values differ.
+- `mergeFilters` snapshots org + extra filters. `registerFilter` after `named` applies to new loggers only.
+- Invalid `LOG_LEVEL` tokens fall back to `info`.
+- `child()` goes through `LoggerService.named` so the composed name can pick up `LOG_LEVEL`.
+- A third or later `Error` argument appends to `errs`.
+
+### Not yet in this beta
+
+- `MUTS.logger` / `MUTS.metrics` facade (still Coming in 4.0).
+- AsyncLocalStorage context.
+- Optional Pino peer emit engine.
+
 ## [4.0.0-beta.0] — 2026-08-30
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.

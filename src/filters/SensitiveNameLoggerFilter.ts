@@ -1,76 +1,72 @@
 import { LoggerFilter, ToRedact } from '../index';
 
+const DANGEROUS_TOKENS: ReadonlySet<string> = new Set([
+  'password',
+  'pass',
+  'pwd',
+  'pw',
+  'secret',
+  'token',
+  'key',
+  'authorization',
+  'bearer',
+  'cookie',
+  'setcookie',
+  'apikey',
+  'xapikey',
+  'accesstoken',
+  'refreshtoken',
+  'privatekey',
+  'secretkey',
+  'clientsecret',
+  'card',
+  'cardnumber',
+  'creditcard',
+  'pan',
+  'pin',
+  'track',
+  'track1',
+  'track2',
+  'cvv',
+  'cvc',
+  'cvv2',
+  'cvc2',
+  'ssn',
+  'routingnumber',
+  'bankaccount',
+  'accountnumber',
+  'securitycode',
+  'authtoken',
+  'idtoken',
+  'passphrase',
+  'userpassword',
+]);
+
+const ALLOWLISTED_NAMES: ReadonlySet<string> = new Set([
+  'tokentype',
+  'publickey',
+  'idempotencykey',
+]);
+
 /**
- * This logger filter is pessimistic because it does not attempt to check values
- * it just looks for 'hints' of wrong doing and redacts information aggressively
- * try to ensure no leak takes place.
+ * Redact fields whose normalized names match a known secret or payment token.
+ * Names are normalized by stripping non-alphanumerics, then lowercasing.
  */
 export class SensitiveNameLoggerFilter implements LoggerFilter {
   private readonly replaceValue: string = '>>> REDACTED <<<';
 
-  private readonly dangerousFieldNames: Set<string> = new Set([
-    'account number',
-    'account-number',
-    'accountnumber',
-    'authorization',
-    'bank',
-    'bank account',
-    'bank-account',
-    'bankaccount',
-    'bank account number',
-    'bank-account-number',
-    'bank-accountnumber',
-    'bankaccount-number',
-    'bankaccountnumber',
-    'bank number',
-    'bank-number',
-    'banknumber',
-    'card',
-    'card number',
-    'card-number',
-    'cardnumber',
-    'credit card',
-    'credit-card',
-    'creditcard',
-    'credit card number',
-    'credit-card-number',
-    'creditcard-number',
-    'credit-cardnumber',
-    'creditcardnumber',
-    'cvc',
-    'cvv',
-    'api-key',
-    'api_key',
-    'apikey',
-    'access-token',
-    'access_token',
-    'accesstoken',
-    'bearer',
-    'private-key',
-    'private_key',
-    'privatekey',
-    'refresh-token',
-    'refresh_token',
-    'refreshtoken',
-    'routing number',
-    'routing-number',
-    'routingnumber',
-    'pass',
-    'password',
-    'pw',
-    'pwd',
-    'secret',
-    'secret-key',
-    'secret_key',
-    'secretkey',
-    'shared secret',
-    'shared-secret',
-    'sharedsecret',
-    'ssn',
-    'token',
-  ]);
-
   public redact({ fieldName, value }: ToRedact): unknown {
-    return (fieldName && this.dangerousFieldNames.has(fieldName.toLocaleLowerCase())) ? this.replaceValue : value;
+    if (!fieldName) {
+      return value;
+    }
+
+    const normalized: string = fieldName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    if (ALLOWLISTED_NAMES.has(normalized)) {
+      return value;
+    }
+    if (DANGEROUS_TOKENS.has(normalized)) {
+      return this.replaceValue;
+    }
+    return value;
   }
 }

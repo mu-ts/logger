@@ -2,8 +2,8 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Integration line is `v4-beta` (`4.0.0-beta.0`). Phase 3 redaction + Phase 2 compact JSON + Phase 1 tooling are on that tip. Later phases PR into `v4-beta`. `master` stays on 3.2.x until promote.
-**Package:** `@mu-ts/logger` `4.0.0-beta.0` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
+**Status:** Integration line is `v4-beta` (`4.0.0-beta.1`). Phases 1–3.5 are on the tip. Next is 3.6 (decorator deprecation / sample / size caps). `master` stays on 3.2.x until promote.
+**Package:** `@mu-ts/logger` `4.0.0-beta.1` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
 **Related:** [Logging standards v2](./logging-standards-v2.md)
 
 ## Why 4.x redesigns the facade
@@ -42,10 +42,10 @@ Use the right signal. Do not put rates and compliance history in logs.
 
 | Signal | 4.0 | What ships |
 |--------|-----|------------|
-| Logs | Yes | Compact JSON on stdout |
+| Logs | Yes | Compact JSON on stdout; sealed org redaction before any sink |
 | Metrics | Thin | EMF lines on stdout |
 | Traces | Contract | Types and a hook. No full backend. |
-| Audit | Contract only | Types only. The service owns the store. |
+| Audit | Defer to 4.1 | Do not ship empty audit types in 4.0. The service owns the store. |
 
 Human policy for levels and sparsity lives in [logging-standards-v2.md](./logging-standards-v2.md).
 
@@ -67,18 +67,20 @@ Local pretty output stays behind `LOG_PRETTY`. Production default is compact.
 
 Services still on Lambda `nodejs20.x` migrate the runtime first. They do not get a softer `engines` field.
 
-## Six phases to `4.0.0`
+## Phases to a testable beta, then `4.0.0`
 
-Each phase ends in a check. Nothing publishes to npm until phase 6.
+Each phase ends in a check. npm `beta` is for pinned canaries. `latest` waits for promote.
 
-1. Tooling. Done on `feat/logger-tooling` and this stack.
-2. Pipeline, compact JSON, boot marker, and `LOG_PRETTY`. Done on `feat/logger-pipeline-json`.
-3. Whole-tree redaction. Org filters on by default. In progress on `feat/logger-redaction`.
-4. AsyncLocalStorage context. Child loggers inherit filters and adornments.
-5. `MUTS` sugar, slimmer factory, and the Metrics facade.
-6. Optional Pino peer. README and standards finalized. Publish `4.0.0`.
+1. Tooling. **Done.** Vitest 4, ESLint 10, Node 22/24.
+2. Compact JSON, boot marker, `LOG_PRETTY`. **Done.**
+3. Whole-tree redaction; org filters on by default. **Done.** Child inherits filters and adornments.
+4. **Phase 3.5.** **Done.** Sealed redact-before-sink; denylist normalizer; Luhn-gated card digits; Buffer/`toJSON` handling; idempotent `named()`; adornment reserved keys. Pin `4.0.0-beta.1`.
+5. **Phase 3.6.** Deprecate `@inOut` / `@duration`; `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`; ALC guidance.
+6. **Phase 4.** AsyncLocalStorage context via `MUTS.run()`; request-level DEBUG sampling.
+7. **Phase 5.** `MUTS.logger` / `MUTS.metrics` (EMF). Keep `LoggerService.named()` as alias.
+8. **Phase 6.** Emit-engine decision (Pino / Powertools / custom). One PCI surface. Publish `4.0.0` to `latest` after soak.
 
-Canary one Authvia service against compact JSON and the boot marker before any fleet bump.
+Canary a payment-path Lambda on an exact `4.0.0-beta.N` pin after Phase 3.5. Match `@authvia-v3/dynamodb-utils` beta tagging.
 
 ## Risks to price
 
@@ -93,9 +95,9 @@ A required Pino dependency would add weight to every Lambda. The optional peer a
 1. Multi-signal facade in this package, plus greener 4.x breaks.
 2. Node 24 primary and a 22.13+ floor.
 3. Optional peer emit engine, and zero required runtime deps when the peer is absent.
-4. Metrics ship thin. Traces and audit are contracts. 4.0 does not include full backends for those two.
-5. Prereleases on `v4-beta` under npm dist-tag `beta` only. Promote metadata `4.0.0` to `master` / `latest` after canary soak. Never publish a prerelease as `latest`.
+4. Metrics ship thin. Traces are a contract. Audit types wait for 4.1.
+5. Prereleases under npm dist-tag `beta` only. Pin exact versions in canaries. Promote `4.0.0` to `master` / `latest` after soak. Never publish a prerelease as `latest`.
 
 ## Where the work sits
 
-Docs redesign is folded into `v4-beta`. Phase 1–3 code is on that branch. A wiki mirror is optional.
+Docs and Phases 1–3.5 are on `v4-beta`. Pin `4.0.0-beta.1` for a payment-path canary. A wiki mirror is optional.

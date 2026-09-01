@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CreditCardLoggerFilter,
@@ -15,6 +15,11 @@ process.env.LOG_LEVEL = 'info;TestForTrace trace;TestForDebug debug;TestForInfo 
 
 describe('LoggerService', () => {
   beforeEach(() => {
+    LoggerService.resetFiltersForTests();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
     LoggerService.resetFiltersForTests();
   });
   describe('setLoggerFactory()', () => {
@@ -194,10 +199,78 @@ describe('LoggerService', () => {
       expect(seen[0].some((filter) => filter instanceof CreditCardLoggerFilter)).toBe(true);
     });
 
+    it('returns the cached logger when extra filters are omitted or empty on the second call', () => {
+      LoggerService.setLoggerFactory(new MockLoggerFactory());
+      const first: Logger = LoggerService.named('CacheFilterSame');
+      const second: Logger = LoggerService.named('CacheFilterSame', []);
+      expect(second).toBe(first);
+    });
+
     it('throws when filters change after the first named() call', () => {
       LoggerService.setLoggerFactory(new MockLoggerFactory());
       LoggerService.named('CacheFilterLock');
-      expect(() => LoggerService.named('CacheFilterLock', [])).toThrow(/filters cannot change/);
+      const extra: LoggerFilter = {
+        redact({ value }: { value?: unknown }): unknown {
+          return value;
+        },
+      };
+      expect(() => LoggerService.named('CacheFilterLock', [extra])).toThrow(/filters cannot change/);
+    });
+
+    it('returns the cached logger when named() is called again with identical adornments', () => {
+      LoggerService.setLoggerFactory(new MockLoggerFactory());
+      const first: Logger = LoggerService.named({ name: 'SameAdorn', adornments: { app: 'pay' } });
+      const second: Logger = LoggerService.named({ name: 'SameAdorn', adornments: { app: 'pay' } });
+      expect(second).toBe(first);
+    });
+
+    it('throws when named() is called again with different adornments', () => {
+      LoggerService.setLoggerFactory(new MockLoggerFactory());
+      LoggerService.named({ name: 'DiffAdorn', adornments: { app: 'pay' } });
+      expect(() => LoggerService.named({ name: 'DiffAdorn', adornments: { app: 'other' } })).toThrow(
+        /adornments cannot change/,
+      );
+    });
+
+    it('applies registerFilter only to loggers created after it', () => {
+      const seen: LoggerFilter[][] = [];
+      LoggerService.setLoggerFactory({
+        newLogger: (_options, filters) => {
+          seen.push(filters ?? []);
+          return {
+            getLevel: () => 'info',
+            setLevel: () => undefined,
+          } as unknown as Logger;
+        },
+      });
+
+      class ExtraFilter {
+        public redact({ value }: { value?: unknown }): unknown {
+          return value;
+        }
+      }
+
+      LoggerService.named('BeforeRegister');
+      LoggerService.registerFilter(new ExtraFilter() as unknown as LoggerFilter);
+      LoggerService.named('AfterRegister');
+
+      expect(seen[0].some((filter: LoggerFilter) => filter instanceof ExtraFilter)).toBe(false);
+      expect(seen[1].some((filter: LoggerFilter) => filter instanceof ExtraFilter)).toBe(true);
+    });
+
+    it('updates level on a cached logger when named() is called with a new level', () => {
+      LoggerService.setLoggerFactory(new MockLoggerFactory());
+      const first: Logger = LoggerService.named({ name: 'LevelChange', level: 'info' });
+      const second: Logger = LoggerService.named({ name: 'LevelChange', level: 'debug' });
+      expect(second).toBe(first);
+      expect(second.getLevel()).toBe('debug');
+    });
+
+    it('falls back to info when LOG_LEVEL tokens are invalid', () => {
+      vi.stubEnv('LOG_LEVEL', 'bogus;Widget banana');
+      LoggerService.resetFiltersForTests();
+      expect(LoggerService.getLevel()).toBe('info');
+      expect(LoggerService.named('Widget').getLevel()).toBe('info');
     });
   });
 });

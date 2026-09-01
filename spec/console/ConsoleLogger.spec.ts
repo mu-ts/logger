@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CreditCardLoggerFilter, type LoggerConfig, type LoggerFactory, type LoggerFilter, type LogLevelString } from '../../src';
+import { CreditCardLoggerFilter, LoggerService, type LoggerConfig, type LoggerFactory, type LoggerFilter, type LogLevelString } from '../../src';
 import { ConsoleLogger } from '../../src/console/ConsoleLogger';
 import { resetEmitStateForTests } from '../../src/emit/format';
 import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
@@ -16,6 +16,7 @@ describe('ConsoleLogger', () => {
 
   beforeEach(() => {
     resetEmitStateForTests();
+    LoggerService.resetFiltersForTests();
     vi.unstubAllEnvs();
 
     mockFactory = {
@@ -44,6 +45,7 @@ describe('ConsoleLogger', () => {
 
   afterEach(() => {
     resetEmitStateForTests();
+    LoggerService.resetFiltersForTests();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
@@ -58,23 +60,23 @@ describe('ConsoleLogger', () => {
       expect(childLogger).not.toBeNull();
     });
 
-    it('inherits filters and adornments', () => {
-      const parent = new ConsoleLogger(
-        { name: 'SettleService', level: 'info', adornments: { app: 'payments' } },
-        mockFactory,
-        mockFilters,
-      );
+    it('creates a child through LoggerService.named with the composed name', () => {
+      const parent = LoggerService.named({
+        name: 'SettleService',
+        level: 'info',
+        adornments: { app: 'payments' },
+      });
+      const child = parent.child('request');
+      expect(child).toBeDefined();
+      expect(child.getLevel()).toBe('info');
+    });
 
-      parent.child('request');
-
-      expect(mockFactory.newLogger).toHaveBeenCalledWith(
-        {
-          name: 'SettleService.request',
-          level: 'info',
-          adornments: { app: 'payments' },
-        },
-        mockFilters,
-      );
+    it('applies LOG_LEVEL to the composed child name', () => {
+      vi.stubEnv('LOG_LEVEL', 'info;settleservice.request debug');
+      LoggerService.resetFiltersForTests();
+      const parent = LoggerService.named({ name: 'SettleService', level: 'info' });
+      const child = parent.child('request');
+      expect(child.getLevel()).toBe('debug');
     });
   });
 
@@ -182,15 +184,51 @@ describe('ConsoleLogger', () => {
     });
 
     it('should log error', () => {
-      let response: { err?: { type?: string }; errs?: unknown } = (
-        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown } }
+      let response: { err?: { type?: string }; errs?: unknown[] } = (
+        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown[] } }
       ).toStatement('info', new Error('Big problem'));
       expect(response.err?.type).toBe('Error');
 
       response = (
-        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown } }
+        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown[] } }
       ).toStatement('info', new Error('Big problem'), new Error('Big problem2'));
-      expect(response.errs).toBeDefined();
+      expect(response.errs).toHaveLength(2);
+
+      response = (
+        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown[] } }
+      ).toStatement('info', new Error('a'), new Error('b'), new Error('c'));
+      expect(response.errs).toHaveLength(3);
+    });
+
+    it('skips null params without throwing', () => {
+      const response: { msg?: string } = (
+        logger as unknown as { toStatement: (...args: unknown[]) => { msg?: string } }
+      ).toStatement('info', null, 'hello');
+      expect(response.msg).toBe('hello');
+    });
+
+    it('does not let adornments overwrite level or fmt', () => {
+      const guarded = new ConsoleLogger(
+        {
+          name: 'AdornGuard',
+          level: 'info',
+          adornments: {
+            level: 'trace',
+            fmt: 'hacked',
+            svc: 'payments',
+          },
+        },
+        mockFactory,
+        mockFilters,
+      );
+
+      const response: { level?: string; fmt?: string; svc?: string } = (
+        guarded as unknown as { toStatement: (...args: unknown[]) => { level?: string; fmt?: string; svc?: string } }
+      ).toStatement('info', 'hello');
+
+      expect(response.level).toBe('info');
+      expect(response.fmt).toBe(MUTS_LOG_FORMAT);
+      expect(response.svc).toBe('payments');
     });
 
     it('should log function', () => {

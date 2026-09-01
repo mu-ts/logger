@@ -76,6 +76,31 @@ describe('emit/redact', () => {
     expect(output.data.token).toBe('>>> REDACTED <<<');
   });
 
+  it('marks a circular array without throwing', () => {
+    const cycle: unknown[] = [];
+    cycle.push(cycle);
+
+    const output = redactDeep({ data: { cycle } }, filters) as {
+      data: { cycle: unknown[] };
+    };
+
+    expect(output.data.cycle[0]).toBe('[Circular]');
+  });
+
+  it('returns [unserializable] when a filter throws', () => {
+    const throwing = {
+      redact(): unknown {
+        throw new Error('boom');
+      },
+    };
+
+    const output = redactDeep({ data: { avid: 'av_1' } }, [throwing]) as {
+      data: string;
+    };
+
+    expect(output.data).toBe('[unserializable]');
+  });
+
   it('handles circular references without throwing', () => {
     const cycle: Record<string, unknown> = { avid: 'av_1' };
     cycle.self = cycle;
@@ -86,5 +111,127 @@ describe('emit/redact', () => {
 
     expect(output.data.avid).toBe('av_1');
     expect(output.data.self).toBe('[Circular]');
+  });
+
+  it('does not treat a shared reference as circular', () => {
+    const shared: { avid: string } = { avid: 'av_1' };
+    const output = redactDeep({ data: { a: shared, b: shared } }, filters) as {
+      data: { a: { avid: string }; b: { avid: string } };
+    };
+
+    expect(output.data.a.avid).toBe('av_1');
+    expect(output.data.b.avid).toBe('av_1');
+  });
+
+  it('replaces Buffer and ArrayBufferView values with a byte-length marker', () => {
+    const output = redactDeep({
+      data: {
+        blob: Buffer.from('hi'),
+        view: new Uint8Array([1, 2, 3]),
+      },
+    }, filters) as { data: { blob: string; view: string } };
+
+    expect(output.data.blob).toBe('[binary 2b]');
+    expect(output.data.view).toBe('[binary 3b]');
+  });
+
+  it('walks toJSON() on non-Date objects', () => {
+    const wrapped: { toJSON: () => { password: string; avid: string } } = {
+      toJSON: () => ({ password: 'hunter2', avid: 'av_1' }),
+    };
+    const output = redactDeep({ data: { wrapped } }, filters) as {
+      data: { wrapped: { password: string; avid: string } };
+    };
+
+    expect(output.data.wrapped.password).toBe('>>> REDACTED <<<');
+    expect(output.data.wrapped.avid).toBe('av_1');
+  });
+
+  it('keeps Date instances instead of walking toJSON', () => {
+    const at: Date = new Date('2026-09-01T00:00:00.000Z');
+    const output = redactDeep({ at }, filters) as { at: Date };
+    expect(output.at).toBeInstanceOf(Date);
+    expect(output.at.toISOString()).toBe(at.toISOString());
+  });
+
+  it('summarizes Map and Set instead of walking entries', () => {
+    const output = redactDeep({
+      data: {
+        map: new Map([['password', 'hunter2']]),
+        set: new Set([1, 2]),
+      },
+    }, filters) as { data: { map: string; set: string } };
+
+    expect(output.data.map).toBe('[Map size=1]');
+    expect(output.data.set).toBe('[Set size=2]');
+  });
+
+  it('replaces a throwing getter with [unserializable]', () => {
+    const obj: Record<string, unknown> = {};
+    Object.defineProperty(obj, 'bad', {
+      enumerable: true,
+      get(): never {
+        throw new Error('nope');
+      },
+    });
+
+    const output = redactDeep({ data: obj }, filters) as { data: { bad: string } };
+    expect(output.data.bad).toBe('[unserializable]');
+  });
+
+  it('does not run value filters on objects via String()', () => {
+    const boxed: { toString: () => string } = {
+      toString: () => '4111111111111111',
+    };
+    const output = redactDeep({ data: { boxed } }, [new CreditCardLoggerFilter()]) as {
+      data: { boxed: Record<string, unknown> };
+    };
+
+    expect(output.data.boxed).not.toBe('>>> REDACTED <<<');
+    expect(output.data.boxed).not.toBe('4111111111111111');
+  });
+
+  it('does not short-circuit a container when a value filter stringifies it', () => {
+    const stringifyFilter = {
+      redact({ value }: { value?: unknown }): unknown {
+        return String(value);
+      },
+    };
+
+    const output = redactDeep({
+      data: { items: [1, 2] },
+    }, [stringifyFilter]) as { data: { items: string[] } };
+
+    expect(output.data.items).toEqual(['1', '2']);
+  });
+
+  it('accepts a replaced object subtree from a name filter', () => {
+    const replaceTree = {
+      redact({ fieldName, value }: { fieldName?: string; value?: unknown }): unknown {
+        if (fieldName === 'secretBlob') {
+          return { gone: true };
+        }
+        return value;
+      },
+    };
+
+    const output = redactDeep({
+      data: { secretBlob: { password: 'hunter2' }, avid: 'av_1' },
+    }, [replaceTree]) as { data: { secretBlob: { gone: boolean }; avid: string } };
+
+    expect(output.data.secretBlob).toEqual({ gone: true });
+    expect(output.data.avid).toBe('av_1');
+  });
+
+  it('stringifies bigint leaves', () => {
+    const output = redactDeep({ data: { n: 10n } }, filters) as { data: { n: string } };
+    expect(output.data.n).toBe('10');
+  });
+
+  it('clones without filters and still walks structure', () => {
+    const input = { msg: 'ok', data: { avid: 'av_1' } };
+    const output = redactDeep(input, []);
+    expect(output).toEqual(input);
+    expect(output).not.toBe(input);
   });
 });

@@ -5,6 +5,13 @@ import { DefaultLevels } from './interfaces/DefaultLevels';
 
 import { Logger, LoggerConfig, LoggerFactory, LoggerFilter, LogLevelString } from './index';
 
+const KNOWN_LEVELS: ReadonlySet<string> = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
+
+interface LoggerCacheIdentity {
+  adornmentsJson: string;
+  extraFilterCount: number | undefined;
+}
+
 /**
  * All 'original' logger should be created from this service. It will ensure that when
  * they are created the proper level is assigned to them, from defaults and environment
@@ -14,6 +21,8 @@ export class LoggerService {
   private static readonly DEFAULT_LEVEL_NAME: string = 'default_level';
 
   private static cache: Record<string, Logger> = {};
+
+  private static cacheIdentity: Record<string, LoggerCacheIdentity> = {};
 
   private static defaultLevels: DefaultLevels | undefined;
 
@@ -31,8 +40,7 @@ export class LoggerService {
    */
   public static registerFilter(filter: LoggerFilter): void {
     this.ensureOrgFilters();
-    if (!this.filters) this.filters = [];
-    this.filters.push(filter);
+    this.filters?.push(filter);
   }
 
   /**
@@ -101,12 +109,13 @@ export class LoggerService {
     let logger: Logger | undefined = this.cache[safeName];
 
     if (logger) {
-      if (filters !== undefined) {
+      const identity: LoggerCacheIdentity | undefined = this.cacheIdentity[safeName];
+      if (this.providedFiltersDiffer(identity, filters)) {
         throw new Error(
           `Logger '${name}' already exists; filters cannot change after the first named() call.`,
         );
       }
-      if (options.adornments !== undefined) {
+      if (this.providedAdornmentsDiffer(identity, options.adornments)) {
         throw new Error(
           `Logger '${name}' already exists; adornments cannot change after the first named() call.`,
         );
@@ -124,6 +133,10 @@ export class LoggerService {
     const activeFilters: LoggerFilter[] = this.mergeFilters(filters);
     logger = this.loggerFactory.newLogger({ name, level, adornments: options.adornments }, activeFilters);
     this.cache[safeName] = logger;
+    this.cacheIdentity[safeName] = {
+      adornmentsJson: JSON.stringify(options.adornments ?? null),
+      extraFilterCount: filters === undefined ? undefined : filters.length,
+    };
     return logger;
   }
 
@@ -134,6 +147,7 @@ export class LoggerService {
     this.filters = undefined;
     this.orgFiltersEnsured = false;
     this.cache = {};
+    this.cacheIdentity = {};
     this.loggerFactory = undefined;
     this.defaultLevels = undefined;
   }
@@ -144,10 +158,36 @@ export class LoggerService {
   private static mergeFilters(extra?: LoggerFilter[]): LoggerFilter[] {
     this.ensureOrgFilters();
     const org: LoggerFilter[] = this.filters ?? [];
-    if (!extra?.length) {
-      return org;
+    return extra?.length ? [...org, ...extra] : [...org];
+  }
+
+  private static providedFiltersDiffer(
+    identity: LoggerCacheIdentity | undefined,
+    filters?: LoggerFilter[],
+  ): boolean {
+    if (filters === undefined) {
+      return false;
     }
-    return [...org, ...extra];
+    const previous: number = identity?.extraFilterCount ?? 0;
+    return previous !== filters.length;
+  }
+
+  private static providedAdornmentsDiffer(
+    identity: LoggerCacheIdentity | undefined,
+    adornments?: Record<string, string>,
+  ): boolean {
+    if (adornments === undefined) {
+      return false;
+    }
+    return JSON.stringify(adornments) !== (identity?.adornmentsJson ?? 'null');
+  }
+
+  private static parseLevelToken(raw: string | undefined): LogLevelString {
+    const token: string | undefined = raw?.trim().toLowerCase();
+    if (token && KNOWN_LEVELS.has(token)) {
+      return token as LogLevelString;
+    }
+    return 'info';
   }
 
   /**
@@ -158,21 +198,12 @@ export class LoggerService {
       return;
     }
     this.orgFiltersEnsured = true;
-    if (!this.filters) {
-      this.filters = [];
-    }
-    const hasCreditCard: boolean = this.filters.some(
-      (filter: LoggerFilter) => filter instanceof CreditCardLoggerFilter,
-    );
-    const hasSensitiveName: boolean = this.filters.some(
-      (filter: LoggerFilter) => filter instanceof SensitiveNameLoggerFilter,
-    );
-    if (!hasCreditCard) {
-      this.filters.push(new CreditCardLoggerFilter());
-    }
-    if (!hasSensitiveName) {
-      this.filters.push(new SensitiveNameLoggerFilter());
-    }
+    const existing: LoggerFilter[] = this.filters ?? [];
+    this.filters = [
+      new CreditCardLoggerFilter(),
+      new SensitiveNameLoggerFilter(),
+      ...existing,
+    ];
   }
 
   /**
@@ -182,16 +213,16 @@ export class LoggerService {
   private static getDefaultLevels(): DefaultLevels {
     if (!this.defaultLevels) {
       const staticConfig: string = process.env.LOG_LEVEL || 'info';
-      const configs: string[] = staticConfig.split(';').filter((level: string | undefined) => !!level || level !== '');
+      const configs: string[] = staticConfig.split(';').filter((level: string | undefined) => !!level);
       this.defaultLevels = {
-        default_level: configs.shift() as LogLevelString,
+        default_level: this.parseLevelToken(configs.shift()),
       };
 
       for (const config of configs) {
         const [_levelName, _levelType]: string[] = config.split(' ');
         const key: string = _levelName?.toLowerCase();
         if (key) {
-          this.defaultLevels[key] = _levelType?.toLowerCase() as LogLevelString;
+          this.defaultLevels[key] = this.parseLevelToken(_levelType);
         }
       }
     }
