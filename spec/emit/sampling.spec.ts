@@ -60,9 +60,11 @@ describe('emit/sampling', () => {
       expect(isDebugSampled()).toBe(false);
     });
 
-    it('lazy-rolls once when never refreshed', () => {
+    it('never refreshed is false even if LOG_SAMPLE_RATE=1', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '1');
-      expect(isDebugSampled()).toBe(true);
+      const random = vi.spyOn(Math, 'random');
+      expect(isDebugSampled()).toBe(false);
+      expect(random).not.toHaveBeenCalled();
     });
   });
 
@@ -91,14 +93,16 @@ describe('emit/sampling', () => {
       expect(LoggerService.isDebugSampled()).toBe(false);
     });
 
-    it('resetFiltersForTests clears the window so the next read re-rolls', () => {
+    it('resetFiltersForTests leaves isDebugSampled false until refreshSampling', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '1');
       LoggerService.refreshSampling();
       expect(LoggerService.isDebugSampled()).toBe(true);
 
       LoggerService.resetFiltersForTests();
-      vi.stubEnv('LOG_SAMPLE_RATE', '0');
       expect(LoggerService.isDebugSampled()).toBe(false);
+
+      LoggerService.refreshSampling();
+      expect(LoggerService.isDebugSampled()).toBe(true);
     });
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CreditCardLoggerFilter, LoggerService, type LoggerConfig, type LoggerFactory, type LoggerFilter, type LogLevelString } from '../../src';
+import { CreditCardLoggerFilter, inOut, LoggerService, type LoggerConfig, type LoggerFactory, type LoggerFilter, type LogLevelString } from '../../src';
 import { ConsoleLogger } from '../../src/console/ConsoleLogger';
 import { resetEmitStateForTests } from '../../src/emit/format';
 import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
@@ -210,6 +210,13 @@ describe('ConsoleLogger', () => {
       logger.debug('warn blocks sample elevation');
       expect(consoleDebugSpy).not.toHaveBeenCalled();
     });
+
+    it('does not elevate debug at info until refreshSampling runs', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      logger.setLevel('info');
+      logger.debug('not yet refreshed');
+      expect(consoleDebugSpy).not.toHaveBeenCalled();
+    });
   });
 
   it('should not log if the level is below the current logger level', () => {
@@ -366,5 +373,81 @@ describe('ConsoleLogger', () => {
       };
       expect(statement._truncated).toBe(true);
     });
+
+    it('caps the pretty emitted line, not compact JSON only', () => {
+      vi.stubEnv('LOG_PRETTY', '1');
+      vi.stubEnv('LOG_MAX_BYTES', '220');
+      logger.info('x'.repeat(400));
+
+      const payloadLines: string[] = consoleLogSpy.mock.calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => line.includes('_truncated'));
+
+      expect(payloadLines).toHaveLength(1);
+      expect(Buffer.byteLength(payloadLines[0], 'utf8')).toBeLessThanOrEqual(220);
+    });
+
+    it('keeps an oversize err line at or under LOG_MAX_BYTES', () => {
+      vi.stubEnv('LOG_MAX_BYTES', '240');
+      logger.error(new Error('e'.repeat(5000)));
+
+      const payloadLines: string[] = consoleErrorSpy.mock.calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => line.includes('_truncated') || line.includes('TestLogger'));
+
+      expect(payloadLines.length).toBeGreaterThan(0);
+      expect(Buffer.byteLength(payloadLines[payloadLines.length - 1], 'utf8')).toBeLessThanOrEqual(240);
+    });
+
+    it('emits the fallback when LOG_MAX_BYTES equals the fallback size', () => {
+      const maxBytes: number = Buffer.byteLength('{"_truncated":true}', 'utf8');
+      vi.stubEnv('LOG_MAX_BYTES', String(maxBytes));
+      logger.info('x'.repeat(400));
+
+      const payloadLines: string[] = consoleLogSpy.mock.calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => !line.includes('@mu-ts/logger ready'));
+
+      expect(payloadLines).toHaveLength(1);
+      expect(payloadLines[0]).toBe('{"_truncated":true}');
+      expect(Buffer.byteLength(payloadLines[0], 'utf8')).toBeLessThanOrEqual(maxBytes);
+    });
+  });
+
+  it('sampled @inOut at debug does not emit argument values', () => {
+    vi.stubEnv('LOG_LEVEL', 'info');
+    vi.stubEnv('LOG_SAMPLE_RATE', '1');
+    LoggerService.resetFiltersForTests();
+    LoggerService.refreshSampling();
+
+    class Wallet {
+      public peek(secret: string): string {
+        return secret;
+      }
+    }
+
+    type MethodDecoratorFn = (
+      target: object,
+      propertyKey: string,
+      descriptor: PropertyDescriptor | undefined,
+    ) => PropertyDescriptor;
+
+    const decorate: MethodDecoratorFn = inOut({ atLevel: 'debug' }) as MethodDecoratorFn;
+    const descriptor: PropertyDescriptor = decorate(
+      Wallet.prototype,
+      'peek',
+      Object.getOwnPropertyDescriptor(Wallet.prototype, 'peek'),
+    );
+
+    const secret: string = 'super-secret-wallet-pin-9999';
+    descriptor.value.call(new Wallet(), secret);
+
+    const emitted: string = [
+      ...consoleDebugSpy.mock.calls,
+      ...consoleLogSpy.mock.calls,
+    ].map((args: unknown[]) => String(args[0])).join('\n');
+
+    expect(emitted).toContain('inOut -->');
+    expect(emitted).not.toContain(secret);
   });
 });

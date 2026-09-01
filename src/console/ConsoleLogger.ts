@@ -1,5 +1,5 @@
 import { emitBootMarkerOnce, stringifyLogLine } from '../emit/format';
-import { capLogStatement, parseMaxBytes } from '../emit/limits';
+import { parseMaxBytes, serializeWithinMaxBytes } from '../emit/limits';
 import { applyAdornments, sealLogStatement } from '../emit/pipeline';
 import type { Logger } from '../interfaces/Logger';
 import type { LoggerConfig } from '../interfaces/LoggerConfig';
@@ -218,8 +218,10 @@ export class ConsoleLogger implements Logger {
   private static toString(statement: LoggerStatement): string {
     emitBootMarkerOnce();
     const maxBytes: number | undefined = parseMaxBytes(process.env.LOG_MAX_BYTES);
-    const capped: LoggerStatement = maxBytes === undefined ? statement : capLogStatement(statement, maxBytes);
-    return stringifyLogLine(capped);
+    if (maxBytes === undefined) {
+      return stringifyLogLine(statement);
+    }
+    return serializeWithinMaxBytes(statement, maxBytes, stringifyLogLine);
   }
 
   private readableOutput(statement: LoggerStatement) {

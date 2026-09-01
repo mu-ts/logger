@@ -40,12 +40,10 @@ export function refreshSampling(): void {
 }
 
 /**
- * Current window decision. Lazy-rolls once if refreshSampling was never called.
+ * Current window decision. True only when refreshSampling() last rolled true.
+ * Does not roll. Returns false until refreshSampling() runs.
  */
 export function isDebugSampled(): boolean {
-  if (state.sampled === undefined) {
-    refreshSampling();
-  }
   return state.sampled === true;
 }
 

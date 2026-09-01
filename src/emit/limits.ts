@@ -1,5 +1,9 @@
 import type { LoggerStatement } from '../interfaces/LoggerStatement';
 
+export const TRUNCATED_FALLBACK_LINE = '{"_truncated":true}';
+
+type CapRecord = Record<string, unknown>;
+
 /**
  * Parse LOG_MAX_BYTES. Missing, invalid, or non-positive values mean no cap.
  */
@@ -18,28 +22,68 @@ export function parseMaxBytes(raw: string | undefined): number | undefined {
   return parsed;
 }
 
-function lineBytes(statement: LoggerStatement): number {
-  return Buffer.byteLength(JSON.stringify(statement), 'utf8');
+function utf8Bytes(line: string): number {
+  return Buffer.byteLength(line, 'utf8');
 }
 
-function withTruncatedMsg(statement: LoggerStatement, msg: string): LoggerStatement {
-  return {
-    ...statement,
-    msg,
-    _truncated: true,
-  };
+function emitIfFits(
+  value: unknown,
+  maxBytes: number,
+  serialize: (value: unknown) => string,
+): string | undefined {
+  const line: string = serialize(value);
+  if (utf8Bytes(line) <= maxBytes) {
+    return line;
+  }
+  return undefined;
 }
 
-function shrinkMsg(statement: LoggerStatement, maxBytes: number): LoggerStatement {
-  const msg: string = statement.msg ?? '';
+function stripOneError(err: unknown): unknown {
+  if (err === null || typeof err !== 'object') {
+    return err;
+  }
+  const asErr: Error & { type?: string } = err as Error & { type?: string };
+  const stripped: CapRecord = { ...asErr };
+  if (asErr.message !== undefined && stripped.message === undefined) {
+    stripped.message = asErr.message;
+  }
+  if (asErr.type !== undefined) {
+    stripped.type = asErr.type;
+  }
+  delete stripped.stack;
+  return stripped;
+}
+
+function stripErrorStacks(statement: CapRecord): CapRecord {
+  const next: CapRecord = { ...statement };
+  if (next.err !== undefined) {
+    next.err = stripOneError(next.err);
+  }
+  if (Array.isArray(next.errs)) {
+    next.errs = next.errs.map(stripOneError);
+  }
+  return next;
+}
+
+function shrinkField(
+  base: CapRecord,
+  field: string,
+  original: string,
+  maxBytes: number,
+  serialize: (value: unknown) => string,
+): CapRecord | undefined {
   let low: number = 0;
-  let high: number = msg.length;
-  let best: LoggerStatement = withTruncatedMsg(statement, '');
+  let high: number = original.length;
+  let best: CapRecord | undefined;
 
   while (low <= high) {
     const mid: number = Math.floor((low + high) / 2);
-    const candidate: LoggerStatement = withTruncatedMsg(statement, msg.slice(0, mid));
-    if (lineBytes(candidate) <= maxBytes) {
+    const candidate: CapRecord = {
+      ...base,
+      [field]: original.slice(0, mid),
+      _truncated: true,
+    };
+    if (emitIfFits(candidate, maxBytes, serialize) !== undefined) {
       best = candidate;
       low = mid + 1;
     } else {
@@ -50,7 +94,7 @@ function shrinkMsg(statement: LoggerStatement, maxBytes: number): LoggerStatemen
   return best;
 }
 
-function minimalEnvelope(statement: LoggerStatement): LoggerStatement {
+function minimalEnvelope(statement: LoggerStatement): CapRecord {
   return {
     fmt: statement.fmt,
     name: statement.name,
@@ -61,16 +105,44 @@ function minimalEnvelope(statement: LoggerStatement): LoggerStatement {
   };
 }
 
+function dropOptionalFields(
+  envelope: CapRecord,
+  maxBytes: number,
+  serialize: (value: unknown) => string,
+): string | undefined {
+  const keys: string[] = ['at', 'fmt', 'level', 'name', 'msg'];
+  const current: CapRecord = { ...envelope };
+  for (const key of keys) {
+    if (!(key in current)) {
+      continue;
+    }
+    delete current[key];
+    const line: string | undefined = emitIfFits(current, maxBytes, serialize);
+    if (line !== undefined) {
+      return line;
+    }
+  }
+  return undefined;
+}
+
 /**
- * Shrink a sealed statement so its compact JSON is at most maxBytes.
- * Drops data first, then shortens msg, then falls back to a minimal envelope.
+ * Serialize a sealed statement so the emitted line is at most maxBytes.
+ * Measures the string `serialize` returns, not a compact-only JSON.stringify.
+ * Shrinks data, then err stacks, then msg, then a minimal envelope, then name,
+ * then optional fields. Last resort is {"_truncated":true}. Caps smaller than
+ * that fallback still emit it.
  */
-export function capLogStatement(statement: LoggerStatement, maxBytes: number): LoggerStatement {
-  if (lineBytes(statement) <= maxBytes) {
-    return statement;
+export function serializeWithinMaxBytes(
+  statement: LoggerStatement,
+  maxBytes: number,
+  serialize: (value: unknown) => string,
+): string {
+  const full: string | undefined = emitIfFits(statement, maxBytes, serialize);
+  if (full !== undefined) {
+    return full;
   }
 
-  let next: LoggerStatement = {
+  let next: CapRecord = {
     ...statement,
     _truncated: true,
   };
@@ -78,17 +150,51 @@ export function capLogStatement(statement: LoggerStatement, maxBytes: number): L
   if (next.data !== undefined) {
     next = { ...next };
     delete next.data;
-    if (lineBytes(next) <= maxBytes) {
-      return next;
+    const line: string | undefined = emitIfFits(next, maxBytes, serialize);
+    if (line !== undefined) {
+      return line;
     }
   }
 
-  if (next.msg !== undefined) {
-    next = shrinkMsg(next, maxBytes);
-    if (lineBytes(next) <= maxBytes) {
-      return next;
+  if (next.err !== undefined || next.errs !== undefined) {
+    next = stripErrorStacks(next);
+    const line: string | undefined = emitIfFits(next, maxBytes, serialize);
+    if (line !== undefined) {
+      return line;
     }
   }
 
-  return minimalEnvelope(statement);
+  if (typeof next.msg === 'string') {
+    const shrunk: CapRecord | undefined = shrinkField(next, 'msg', next.msg, maxBytes, serialize);
+    if (shrunk !== undefined) {
+      return serialize(shrunk);
+    }
+  }
+
+  const envelope: CapRecord = minimalEnvelope(statement);
+  const envelopeLine: string | undefined = emitIfFits(envelope, maxBytes, serialize);
+  if (envelopeLine !== undefined) {
+    return envelopeLine;
+  }
+
+  if (typeof envelope.name === 'string') {
+    const shrunkName: CapRecord | undefined = shrinkField(
+      envelope,
+      'name',
+      envelope.name,
+      maxBytes,
+      serialize,
+    );
+    if (shrunkName !== undefined) {
+      return serialize(shrunkName);
+    }
+    envelope.name = '';
+  }
+
+  const dropped: string | undefined = dropOptionalFields(envelope, maxBytes, serialize);
+  if (dropped !== undefined) {
+    return dropped;
+  }
+
+  return TRUNCATED_FALLBACK_LINE;
 }

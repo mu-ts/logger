@@ -150,7 +150,8 @@ export class LoggerService {
   }
 
   /**
-   * Current invocation-window sample. Lazy-rolls once if refreshSampling was never called.
+   * Current invocation-window sample. True only after refreshSampling() rolled true.
+   * Does not roll. Returns false until refreshSampling() runs.
    */
   public static isDebugSampled(): boolean {
     return isDebugSampled();

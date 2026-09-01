@@ -16,13 +16,19 @@ npm install -E @mu-ts/logger@4.0.0-beta.2
 
 ### Added
 
-- `LoggerService.refreshSampling()` and `LoggerService.isDebugSampled()` for `LOG_SAMPLE_RATE` (float in `[0, 1]`; missing or invalid is `0`). One decision per invocation window. Call refresh at Lambda handler entry. Sampling can elevate `debug()` when the logger level is `info`. It never elevates `isTrace()`.
-- `LOG_MAX_BYTES` caps a sealed compact JSON line after redaction. Over-size lines set `_truncated: true`, drop `data`, then shorten `msg`, then emit a minimal envelope. Size is UTF-8 bytes.
+- `LoggerService.refreshSampling()` and `LoggerService.isDebugSampled()` for `LOG_SAMPLE_RATE` (float in `[0, 1]`; missing or invalid is `0`). One decision per invocation window. Call refresh at Lambda handler entry. `isDebugSampled()` is fail-closed. It does not roll on read. Sampling elevates `debug()` when the logger level is `info` (or more verbose). It does not elevate at `warn` or stricter, and it never elevates `isTrace()`.
+- `LOG_MAX_BYTES` caps the emitted line after redaction. Measurement uses the same serializer as console, including `LOG_PRETTY`. Over-size lines set `_truncated: true`, drop `data`, strip `err` and `errs` stacks, shorten `msg`, then emit a minimal envelope, then a `{"_truncated":true}` floor. Size is UTF-8 bytes of the written string.
 
 ### Changed
 
-- `@inOut` and `@duration` are deprecated. They stay exported. The first factory call of each warns once per process.
-- README and logging-standards document Lambda Advanced Logging Controls. Align `applicationLogLevel` with `LOG_LEVEL` (production `info`). Prefer ALC text mode to avoid double-encoding a JSON console line.
+- `@inOut` and `@duration` are deprecated. They stay exported. The first factory call of each warns once per process. `@inOut` logs entry and exit metadata only. It never logs argument or result values.
+- README and logging-standards document Lambda Advanced Logging Controls. Level filtering requires `LogFormat: JSON`. AWS does not double-encode logs that are already JSON. Production default is `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO` when you are not sampling. When `LOG_SAMPLE_RATE > 0`, ALC must allow DEBUG or sampled `console.debug` lines are dropped.
+
+### Fixed before publish
+
+- `isDebugSampled()` no longer lazy-rolls on first read.
+- `LOG_MAX_BYTES` no longer measures compact `JSON.stringify` while emit may be pretty.
+- ALC guidance no longer prefers text mode to avoid double-encoding.
 
 ### Not yet in this beta
 

@@ -84,7 +84,8 @@ describe('@inOut', () => {
       expect(statementIn).toHaveProperty('func', `${functionName}()`);
       expect(statementIn).toHaveProperty('clazz', 'TestClass');
       expect(statementIn).toHaveProperty('msg', 'inOut -->');
-      expect(statementIn).toHaveProperty('args', [argument]);
+      expect(statementIn).toHaveProperty('argCount', 1);
+      expect(statementIn.args).toBeUndefined();
 
       expect(statements[1]).toHaveProperty('type', `log.${level || 'debug'}`);
       expect(statements[1]).toHaveProperty('params');
@@ -92,7 +93,8 @@ describe('@inOut', () => {
       expect(statementOut).toHaveProperty('func', `${functionName}()`);
       expect(statementOut).toHaveProperty('clazz', 'TestClass');
       expect(statementOut).toHaveProperty('msg', 'inOut <--');
-      expect(statementOut).toHaveProperty('result', ` --> ${argument}`);
+      expect(statementOut).toHaveProperty('settled', true);
+      expect(statementOut.result).toBeUndefined();
     };
 
     it('at default level (debug).', () => testSynchronous());
@@ -134,7 +136,8 @@ describe('@inOut', () => {
       expect(statementIn).toHaveProperty('func', `${functionName}()`);
       expect(statementIn).toHaveProperty('clazz', 'TestClass');
       expect(statementIn).toHaveProperty('msg', 'inOut -->');
-      expect(statementIn).toHaveProperty('args', [argument]);
+      expect(statementIn).toHaveProperty('argCount', 1);
+      expect(statementIn.args).toBeUndefined();
 
       expect(statements[1]).toHaveProperty('type', `log.${level || 'debug'}`);
       expect(statements[1]).toHaveProperty('params');
@@ -142,6 +145,7 @@ describe('@inOut', () => {
       expect(statementMiddle).toHaveProperty('func', `${functionName}()`);
       expect(statementMiddle).toHaveProperty('clazz', 'TestClass');
       expect(statementMiddle).toHaveProperty('msg', 'inOut -- promisified function');
+      expect(statementMiddle.result).toBeUndefined();
 
       expect(statements[2]).toHaveProperty('type', `log.${level || 'debug'}`);
       expect(statements[2]).toHaveProperty('params');
@@ -149,7 +153,8 @@ describe('@inOut', () => {
       expect(statementOut).toHaveProperty('func', `${functionName}()`);
       expect(statementOut).toHaveProperty('clazz', 'TestClass');
       expect(statementOut).toHaveProperty('msg', 'inOut <--');
-      expect(statementOut).toHaveProperty('result', ` --> ${argument}`);
+      expect(statementOut).toHaveProperty('settled', true);
+      expect(statementOut.result).toBeUndefined();
     };
 
     it('at default level (debug).', () => testASynchronous());
@@ -159,5 +164,26 @@ describe('@inOut', () => {
     it('at warn level.', () => testASynchronous('warn'));
     it('at error level.', () => testASynchronous('error'));
     it('at fatal level.', () => testASynchronous('fatal'));
+  });
+
+  it('does not throw when the method returns null', () => {
+    class NullableBox {
+      public empty(): null {
+        return null;
+      }
+    }
+
+    const decorate: MethodDecoratorFn = inOut() as MethodDecoratorFn;
+    const descriptor: PropertyDescriptor = decorate(
+      NullableBox.prototype,
+      'empty',
+      Object.getOwnPropertyDescriptor(NullableBox.prototype, 'empty'),
+    );
+
+    const logger: MockLogger = LoggerService.named('NullableBox.inOut') as MockLogger;
+    logger.clearLogStatements();
+
+    expect(descriptor.value.call(new NullableBox())).toBeNull();
+    expect(logger.getLogStatements()).toHaveLength(2);
   });
 });

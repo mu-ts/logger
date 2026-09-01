@@ -1,8 +1,17 @@
 import { Logger, LoggerConfig, LoggerService, LogLevelString } from '../index';
 import { warnDeprecatedOnce } from './deprecation';
 
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null
+    && value !== undefined
+    && (typeof value === 'object' || typeof value === 'function')
+    && typeof (value as PromiseLike<unknown>).then === 'function'
+  );
+}
+
 /**
- * Adds input and output 'debug' statements for a function when it is executed. Uses
+ * Adds input and output statements for a function when it is executed. Uses
  * either the logger provided, or uses a logger under the name provided.
  *
  * For logging statements, this decorator will look for a 'logger' object
@@ -10,15 +19,18 @@ import { warnDeprecatedOnce } from './deprecation';
  * one is found, it is used, otherwise a logger is created under the name
  * of the parent.
  *
+ * Entry and exit lines carry metadata only (`func`, `clazz`, `msg`, `argCount`).
+ * Argument and result values are never logged.
+ *
  * @deprecated Removed from the recommended surface in 4.0. Use sparse INFO or metrics
- * instead. Logging method arguments and results is a PCI risk.
+ * instead. Entry and exit ceremony is still an antipattern on integration paths.
  *
  * @param config of this inOut logging statement.
  */
 export function inOut(config?: { atLevel?: LogLevelString }) {
   warnDeprecatedOnce(
     'inOut',
-    '@mu-ts/logger: @inOut is deprecated in 4.0. Use sparse INFO or metrics. Logging args and results is a PCI risk.',
+    '@mu-ts/logger: @inOut is deprecated in 4.0. Use sparse INFO or metrics.',
   );
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;
@@ -32,26 +44,26 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
         func: `${String(propertyKey)}()`,
         clazz: parent,
         msg: 'inOut -->',
-        args,
+        argCount: args.length,
       });
 
       const result: unknown = method.apply(this, args);
 
-      if ((typeof result === 'function' || typeof result === 'object') && typeof (result as Promise<unknown>).then === 'function') {
+      if (isThenable(result)) {
         decoratorLogger.log(atLevel, {
           func: `${String(propertyKey)}()`,
           clazz: parent,
           msg: 'inOut -- promisified function',
-          result,
         });
 
+        const pending: Promise<unknown> = Promise.resolve(result);
         const newPromise: Promise<unknown> = new Promise((resolve, reject) => {
-          (result as Promise<unknown>).then((resolvedValue: unknown) => {
+          pending.then((resolvedValue: unknown) => {
             decoratorLogger.log(atLevel, {
               func: `${String(propertyKey)}()`,
               clazz: parent,
               msg: 'inOut <--',
-              result: resolvedValue,
+              settled: true,
             });
             resolve(resolvedValue);
           })
@@ -64,7 +76,7 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
         func: `${String(propertyKey)}()`,
         clazz: parent,
         msg: 'inOut <--',
-        result,
+        settled: true,
       });
       return result;
     };

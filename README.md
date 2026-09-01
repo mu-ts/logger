@@ -86,17 +86,21 @@ A logger emits its own level and every level above it.
 | `LOG_SAMPLE_RATE` | Float in `[0, 1]` | `0` (no DEBUG elevation) |
 | `LOG_MAX_BYTES` | Positive integer | No cap |
 
-`LOG_SAMPLE_RATE` is one decision per invocation window, not per line. Call `LoggerService.refreshSampling()` at Lambda handler entry. Until AsyncLocalStorage lands in Phase 4, that window is process-wide after each refresh. `LoggerService.isDebugSampled()` returns the current decision. The first `isDebug()` call rolls once if you never refreshed.
+`LOG_SAMPLE_RATE` is one decision per invocation window, not per line. Call `LoggerService.refreshSampling()` at Lambda handler entry. Elevation requires that explicit refresh. `isDebugSampled()` does not roll on read. Until you refresh, it is false even if `LOG_SAMPLE_RATE=1`. Until AsyncLocalStorage lands in Phase 4, the window is process-wide after each refresh.
 
-When the window is sampled, `debug()` emits even if `LOG_LEVEL=info`. `isTrace()` stays level-gated. TRACE payloads never elevate through sampling.
+When the window is sampled, `debug()` emits even if `LOG_LEVEL=info`. Sampling does not elevate when the logger level is `warn` or stricter. `isTrace()` stays level-gated. TRACE payloads never elevate through sampling.
 
-`LOG_MAX_BYTES` applies after redaction. An over-size line sets `_truncated: true`, drops `data`, then shortens `msg`. If it still overflows, the library emits `{ fmt, name, level, msg: '[truncated]', _truncated: true, at }`. Size is UTF-8 bytes of the compact JSON, not character length.
+`LOG_MAX_BYTES` applies after redaction to the string that is written, including pretty output when `LOG_PRETTY` is on. An over-size line sets `_truncated: true`, drops `data`, strips `err` and `errs` stacks (keeps type and message), then shortens `msg`. If it still overflows, the library emits `{ fmt, name, level, msg: '[truncated]', _truncated: true, at }`, then shortens `name`, then drops optional fields. The last resort is `{"_truncated":true}`. Caps smaller than that fallback still emit it. Size is UTF-8 bytes of the emitted line, not character length.
 
 ## Lambda Advanced Logging Controls
 
-Set ALC `applicationLogLevel` to the same value as service `LOG_LEVEL`. Production is `info`. That keeps DEBUG out of CloudWatch billing when the app level is info.
+Lambda application log-level filtering requires `LogFormat: JSON`. Text mode does not apply `applicationLogLevel`.
 
-This library already writes a JSON string to `console`. If ALC JSON mode is on, the platform may wrap or encode that string again. Prefer ALC text mode unless you have measured the wrap. Phase 4 adds a matrix test for text vs JSON.
+This library writes a JSON string to `console`. AWS does not double-encode logs that are already JSON.
+
+When you are not sampling, set production `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO`.
+
+When `LOG_SAMPLE_RATE > 0`, set ALC `applicationLogLevel=DEBUG`. Otherwise the platform drops sampled `console.debug` lines.
 
 ## Pass data
 
@@ -185,7 +189,7 @@ npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not
 
 `@inOut` and `@duration` are **deprecated**. They stay exported in 4.0 so existing callers can migrate. Do not use them on integration or production paths. The first factory call of each decorator warns once per process.
 
-Entry and exit logging from `@inOut` defaults to `debug` and includes arguments. That is a PCI risk. [Logging standards v2](docs/logging-standards-v2.md) drops that ceremony. Use sparse INFO instead.
+Entry and exit logging from `@inOut` defaults to `debug` and writes metadata only (`func`, `clazz`, `msg`, `argCount`). Argument and result values are not logged. [Logging standards v2](docs/logging-standards-v2.md) still drops that ceremony. Use sparse INFO instead.
 
 `@duration` times a function with `console.time` and `console.timeEnd`. The timing line is not JSON. Put duration in a metric instead.
 
