@@ -1,4 +1,6 @@
+// eslint-disable-next-line sonarjs/deprecation -- still exported for 4.0 migration
 import { duration } from './decorators/duration';
+// eslint-disable-next-line sonarjs/deprecation -- still exported for 4.0 migration
 import { inOut } from './decorators/inOut';
 import { CreditCardLoggerFilter } from './filters/CreditCardLoggerFilter';
 import { SensitiveNameLoggerFilter } from './filters/SensitiveNameLoggerFilter';

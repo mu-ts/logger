@@ -1,4 +1,5 @@
 import { emitBootMarkerOnce, stringifyLogLine } from '../emit/format';
+import { capLogStatement, parseMaxBytes } from '../emit/limits';
 import { applyAdornments, sealLogStatement } from '../emit/pipeline';
 import type { Logger } from '../interfaces/Logger';
 import type { LoggerConfig } from '../interfaces/LoggerConfig';
@@ -72,7 +73,8 @@ export class ConsoleLogger implements Logger {
   }
 
   public isDebug() {
-    return ['trace', 'debug'].includes(this.level);
+    return this.isInfo()
+      && (['trace', 'debug'].includes(this.level) || LoggerService.isDebugSampled());
   }
 
   public isInfo() {
@@ -215,7 +217,9 @@ export class ConsoleLogger implements Logger {
 
   private static toString(statement: LoggerStatement): string {
     emitBootMarkerOnce();
-    return stringifyLogLine(statement);
+    const maxBytes: number | undefined = parseMaxBytes(process.env.LOG_MAX_BYTES);
+    const capped: LoggerStatement = maxBytes === undefined ? statement : capLogStatement(statement, maxBytes);
+    return stringifyLogLine(capped);
   }
 
   private readableOutput(statement: LoggerStatement) {

@@ -11,4 +11,5 @@ export interface LoggerStatement {
   err?: Error;
   errs?: Error[];
   data?: Record<string, unknown>;
+  _truncated?: boolean;
 }

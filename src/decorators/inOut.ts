@@ -1,4 +1,5 @@
 import { Logger, LoggerConfig, LoggerService, LogLevelString } from '../index';
+import { warnDeprecatedOnce } from './deprecation';
 
 /**
  * Adds input and output 'debug' statements for a function when it is executed. Uses
@@ -9,9 +10,16 @@ import { Logger, LoggerConfig, LoggerService, LogLevelString } from '../index';
  * one is found, it is used, otherwise a logger is created under the name
  * of the parent.
  *
+ * @deprecated Removed from the recommended surface in 4.0. Use sparse INFO or metrics
+ * instead. Logging method arguments and results is a PCI risk.
+ *
  * @param config of this inOut logging statement.
  */
 export function inOut(config?: { atLevel?: LogLevelString }) {
+  warnDeprecatedOnce(
+    'inOut',
+    '@mu-ts/logger: @inOut is deprecated in 4.0. Use sparse INFO or metrics. Logging args and results is a PCI risk.',
+  );
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;
     const atLevel: LogLevelString = (config ? config.atLevel : undefined) || 'debug';

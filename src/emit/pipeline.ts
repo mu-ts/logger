@@ -13,6 +13,7 @@ export const RESERVED_ADORNMENT_KEYS: ReadonlySet<string> = new Set([
   'data',
   'func',
   'clazz',
+  '_truncated',
 ]);
 
 /**

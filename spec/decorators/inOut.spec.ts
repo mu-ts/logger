@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { inOut, LoggerService, type LogLevelString } from '../../src';
+import { resetDecoratorDeprecationForTests } from '../../src/decorators/deprecation';
 import { MockLogger } from '../mock/MockLogger';
 import { MockLoggerFactory } from '../mock/MockLoggerFactory';
 import { MockLoggerStatement } from '../mock/MockLoggerStatement';
@@ -8,6 +9,15 @@ import { MockLoggerStatement } from '../mock/MockLoggerStatement';
 describe('@inOut', () => {
   const loggerFactory: MockLoggerFactory = new MockLoggerFactory();
   LoggerService.setLoggerFactory(loggerFactory);
+
+  beforeEach(() => {
+    resetDecoratorDeprecationForTests();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   type MethodDecoratorFn = (
     target: object,
@@ -29,6 +39,19 @@ describe('@inOut', () => {
 
   it('define without error.', () => {
     expect(inOut()).toBeDefined();
+  });
+
+  it('warns once per process on the factory, not on each method call', () => {
+    const doInOut: MethodDecoratorFn = inOut() as MethodDecoratorFn;
+    const descriptor: PropertyDescriptor = doInOut(
+      TestClass.prototype,
+      'doSync',
+      Object.getOwnPropertyDescriptor(TestClass.prototype, 'doSync'),
+    );
+    inOut();
+    descriptor.value('test-1');
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(console.warn).mock.calls[0][0])).toMatch(/deprecated/);
   });
 
   describe('on synchronous functions', () => {

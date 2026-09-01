@@ -154,8 +154,9 @@ Cost is how expensive each line is. Sparse INFO is not "delete INFO". A few outc
 4. **Retries go to metrics.** Increment a counter on each try. Log a WARN at a defined threshold. Log ERROR on the final failure.
 5. **Sample high-volume success.** Always keep ERROR. Sample routine success INFO on hot paths when volume hurts, such as health checks.
 6. **Retention.** Set explicit retention on every log group. A starting point is 30 to 90 days in production, shorter in integration. Do not leave retention as Never expire.
-7. **Payload caps.** Prefer ids and counts in `data`. Cap serialized size. For downstream errors, keep status, provider request id, duration, and a safe message.
-8. **Lambda platform controls.** Align application log configuration with these defaults where Advanced Logging Controls are in use. Avoid double-encoding nested JSON blobs.
+7. **Payload caps.** Prefer ids and counts in `data`. Set `LOG_MAX_BYTES` so a sealed line that still overflows drops `data`, then shortens `msg`, then emits a minimal `{ fmt, name, level, msg: '[truncated]', _truncated: true, at }` envelope. Size is UTF-8 bytes.
+8. **Sampled DEBUG.** Set `LOG_SAMPLE_RATE` in `[0, 1]`. Call `LoggerService.refreshSampling()` at handler entry. One decision per invocation window. Sampling can elevate `debug()` when `LOG_LEVEL=info`. It never elevates `isTrace()`.
+9. **Lambda Advanced Logging Controls.** Set ALC `applicationLogLevel` to the same value as service `LOG_LEVEL`. Production is `info`. That way DEBUG never reaches CloudWatch billing when the app level is info. `@mu-ts/logger` already writes a JSON string to `console`. ALC JSON mode may wrap or encode that string again. Prefer ALC text mode, or accept the double-encoding risk. Phase 4 adds a matrix test for text vs JSON.
 
 ## Message text
 
@@ -206,7 +207,7 @@ Time-boxing is the expiry plus the revert path. A Slack thread is not a time-box
 | Do not | Do this |
 |--------|---------|
 | Default production to `LOG_LEVEL=warn` | Sparse INFO keeps the payment timeline. WARN-only hides it and turns retries into the main stream. |
-| `logger.debug` on every function entry, or empty `-->` or `<--` | One INFO outcome at the boundary. Keep `@inOut` out of the integration default. |
+| `logger.debug` on every function entry, or empty `-->` or `<--` | One INFO outcome at the boundary. `@inOut` is deprecated. Do not use it on integration or production. |
 | The same message in a retry loop or `for` body with no index or circumstance | Start once. Metric each try. WARN at about half of max attempts. ERROR on the final failure. |
 | WARN on every retry | Metric for attempts. WARN at the threshold. ERROR when you give up. |
 | ERROR in every `catch` that rethrows | ERROR once at the owning boundary. |
@@ -327,5 +328,6 @@ Query on `fmt = 'muts-v4'` to see which services emit the modern line.
 
 | Version | Date | Summary |
 |---------|------|---------|
+| 2.1 | 2026-09-01 | `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`. Align Lambda ALC `applicationLogLevel` with `LOG_LEVEL`. `@inOut` / `@duration` deprecated. |
 | 2 | 2026-08-30 | Sparse INFO as a few outcome lines. Authvia signal map. Development as local. Codes. Unique retry lines. Context why. Confluence is a mirror. |
 | 1 | 2025-01-23 | Initial levels, production WARN, formatting and PCI notes. |

@@ -163,6 +163,53 @@ describe('ConsoleLogger', () => {
     it('should check if isFatal is true', () => {
       expect(logger.isFatal()).toBe(true);
     });
+
+    it('isDebug is true under info when the window is sampled', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      LoggerService.refreshSampling();
+      logger.setLevel('info');
+      expect(logger.isDebug()).toBe(true);
+    });
+
+    it('isTrace stays false at info even when sampled', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      LoggerService.refreshSampling();
+      logger.setLevel('info');
+      expect(logger.isTrace()).toBe(false);
+    });
+
+    it('does not elevate debug when level is warn even if sampled', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      LoggerService.refreshSampling();
+      logger.setLevel('warn');
+      expect(logger.isDebug()).toBe(false);
+    });
+  });
+
+  describe('LOG_SAMPLE_RATE', () => {
+    it('emits debug when sampled even if the logger level is info', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      LoggerService.refreshSampling();
+      logger.setLevel('info');
+      logger.debug('sampled debug');
+      expect(consoleDebugSpy).toHaveBeenCalled();
+    });
+
+    it('does not emit debug when the rate is 0 and the level is info', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '0');
+      LoggerService.refreshSampling();
+      logger.setLevel('info');
+      logger.debug('not sampled');
+      expect(consoleDebugSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not emit debug when level is warn even if sampled', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      LoggerService.refreshSampling();
+      logger.setLevel('warn');
+      logger.debug('warn blocks sample elevation');
+      expect(consoleDebugSpy).not.toHaveBeenCalled();
+    });
   });
 
   it('should not log if the level is below the current logger level', () => {
@@ -300,6 +347,24 @@ describe('ConsoleLogger', () => {
 
       expect(statement.msg).toBe('rejected >>> REDACTED <<<');
       expect(statement.data?.note).toBe('ok');
+    });
+
+    it('caps the sealed line and sets _truncated when over LOG_MAX_BYTES', () => {
+      vi.stubEnv('LOG_MAX_BYTES', '180');
+      logger.info('x'.repeat(400));
+
+      const payloadLines: string[] = consoleLogSpy.mock.calls
+        .map((args: unknown[]) => String(args[0]))
+        .filter((line: string) => line.includes('_truncated'));
+
+      expect(payloadLines).toHaveLength(1);
+      expect(Buffer.byteLength(payloadLines[0], 'utf8')).toBeLessThanOrEqual(180);
+
+      const statement: { _truncated?: boolean; msg?: string } = JSON.parse(payloadLines[0]) as {
+        _truncated?: boolean;
+        msg?: string;
+      };
+      expect(statement._truncated).toBe(true);
     });
   });
 });

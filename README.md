@@ -15,7 +15,7 @@ Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is
 **4.x beta (this branch):** install an exact prerelease. Do not float on `@beta` alone in canaries:
 
 ```bash
-npm install -E @mu-ts/logger@4.0.0-beta.0
+npm install -E @mu-ts/logger@4.0.0-beta.2
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for breaking changes vs 3.2.3 and the promote checklist.
@@ -78,6 +78,25 @@ If you need to override a level you set in code, prefix the logger name with `!`
 Set `LOG_LEVEL` before the first `LoggerService.named()` call. The package reads and caches the env grammar on first use. Changes to `process.env.LOG_LEVEL` after that have no effect.
 
 A logger emits its own level and every level above it.
+
+## Sample DEBUG and cap line size
+
+| Env | Shape | Missing or invalid |
+|-----|-------|--------------------|
+| `LOG_SAMPLE_RATE` | Float in `[0, 1]` | `0` (no DEBUG elevation) |
+| `LOG_MAX_BYTES` | Positive integer | No cap |
+
+`LOG_SAMPLE_RATE` is one decision per invocation window, not per line. Call `LoggerService.refreshSampling()` at Lambda handler entry. Until AsyncLocalStorage lands in Phase 4, that window is process-wide after each refresh. `LoggerService.isDebugSampled()` returns the current decision. The first `isDebug()` call rolls once if you never refreshed.
+
+When the window is sampled, `debug()` emits even if `LOG_LEVEL=info`. `isTrace()` stays level-gated. TRACE payloads never elevate through sampling.
+
+`LOG_MAX_BYTES` applies after redaction. An over-size line sets `_truncated: true`, drops `data`, then shortens `msg`. If it still overflows, the library emits `{ fmt, name, level, msg: '[truncated]', _truncated: true, at }`. Size is UTF-8 bytes of the compact JSON, not character length.
+
+## Lambda Advanced Logging Controls
+
+Set ALC `applicationLogLevel` to the same value as service `LOG_LEVEL`. Production is `info`. That keeps DEBUG out of CloudWatch billing when the app level is info.
+
+This library already writes a JSON string to `console`. If ALC JSON mode is on, the platform may wrap or encode that string again. Prefer ALC text mode unless you have measured the wrap. Phase 4 adds a matrix test for text vs JSON.
 
 ## Pass data
 
@@ -164,13 +183,11 @@ npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not
 
 ## Skip decorators in integration
 
-`@inOut` and `@duration` are optional. Do not use them on integration or production paths.
+`@inOut` and `@duration` are **deprecated**. They stay exported in 4.0 so existing callers can migrate. Do not use them on integration or production paths. The first factory call of each decorator warns once per process.
 
-Entry and exit logging from `@inOut` defaults to `debug` and includes arguments. [Logging standards v2](docs/logging-standards-v2.md) drops that ceremony.
+Entry and exit logging from `@inOut` defaults to `debug` and includes arguments. That is a PCI risk. [Logging standards v2](docs/logging-standards-v2.md) drops that ceremony. Use sparse INFO instead.
 
-`@duration` times a function with `console.time` and `console.timeEnd`. The timing line is not JSON.
-
-Put duration in a metric instead.
+`@duration` times a function with `console.time` and `console.timeEnd`. The timing line is not JSON. Put duration in a metric instead.
 
 ## Migrate toward 4.0
 

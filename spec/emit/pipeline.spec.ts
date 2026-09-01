@@ -55,6 +55,7 @@ describe('emit/pipeline', () => {
       expect(RESERVED_ADORNMENT_KEYS.has('err')).toBe(true);
       expect(RESERVED_ADORNMENT_KEYS.has('errs')).toBe(true);
       expect(RESERVED_ADORNMENT_KEYS.has('at')).toBe(true);
+      expect(RESERVED_ADORNMENT_KEYS.has('_truncated')).toBe(true);
     });
   });
 

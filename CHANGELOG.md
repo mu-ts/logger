@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented here.
 
+## [4.0.0-beta.2] — 2026-09-01
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.
+
+### Install (canary)
+
+Pin an exact version. Do not float on `@beta` alone in a payment-path service:
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.2
+```
+
+### Added
+
+- `LoggerService.refreshSampling()` and `LoggerService.isDebugSampled()` for `LOG_SAMPLE_RATE` (float in `[0, 1]`; missing or invalid is `0`). One decision per invocation window. Call refresh at Lambda handler entry. Sampling can elevate `debug()` when the logger level is `info`. It never elevates `isTrace()`.
+- `LOG_MAX_BYTES` caps a sealed compact JSON line after redaction. Over-size lines set `_truncated: true`, drop `data`, then shorten `msg`, then emit a minimal envelope. Size is UTF-8 bytes.
+
+### Changed
+
+- `@inOut` and `@duration` are deprecated. They stay exported. The first factory call of each warns once per process.
+- README and logging-standards document Lambda Advanced Logging Controls. Align `applicationLogLevel` with `LOG_LEVEL` (production `info`). Prefer ALC text mode to avoid double-encoding a JSON console line.
+
+### Not yet in this beta
+
+- `MUTS.logger` / `MUTS.metrics` facade (still Coming in 4.0).
+- AsyncLocalStorage context / request-scoped sampling.
+- Optional Pino peer emit engine.
+
 ## [4.0.0-beta.1] — 2026-09-01
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.

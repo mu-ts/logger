@@ -1,4 +1,5 @@
 import { ConsoleLoggerFactory } from './console/ConsoleLoggerFactory';
+import { isDebugSampled, refreshSampling, resetSamplingForTests } from './emit/sampling';
 import { CreditCardLoggerFilter } from './filters/CreditCardLoggerFilter';
 import { SensitiveNameLoggerFilter } from './filters/SensitiveNameLoggerFilter';
 import { DefaultLevels } from './interfaces/DefaultLevels';
@@ -141,7 +142,22 @@ export class LoggerService {
   }
 
   /**
-   * Reset filter, cache, factory, and level state between tests.
+   * Roll one invocation-window DEBUG sample from LOG_SAMPLE_RATE.
+   * Call at Lambda handler entry until ALS lands in Phase 4.
+   */
+  public static refreshSampling(): void {
+    refreshSampling();
+  }
+
+  /**
+   * Current invocation-window sample. Lazy-rolls once if refreshSampling was never called.
+   */
+  public static isDebugSampled(): boolean {
+    return isDebugSampled();
+  }
+
+  /**
+   * Reset filter, cache, factory, level, and sampling state between tests.
    */
   public static resetFiltersForTests(): void {
     this.filters = undefined;
@@ -150,6 +166,7 @@ export class LoggerService {
     this.cacheIdentity = {};
     this.loggerFactory = undefined;
     this.defaultLevels = undefined;
+    resetSamplingForTests();
   }
 
   /**

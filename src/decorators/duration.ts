@@ -1,4 +1,5 @@
 import { Logger, LoggerConfig, LoggerService } from '../index';
+import { warnDeprecatedOnce } from './deprecation';
 
 /**
  * Prints out the amount of time a function takes to execute.
@@ -11,8 +12,14 @@ import { Logger, LoggerConfig, LoggerService } from '../index';
  * one is found, it is used, otherwise a logger is created under the name
  * of the parent.
  *
+ * @deprecated Removed from the recommended surface in 4.0. Use metrics for timing
+ * instead of per-method console.time.
  */
 export function duration() {
+  warnDeprecatedOnce(
+    'duration',
+    '@mu-ts/logger: @duration is deprecated in 4.0. Use metrics for timing instead.',
+  );
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;
     const logConfig: LoggerConfig = { name: `${parent}.duration` };
