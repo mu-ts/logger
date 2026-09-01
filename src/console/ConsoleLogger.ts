@@ -1,6 +1,6 @@
 import { emitBootMarkerOnce, stringifyLogLine } from '../emit/format';
 import { parseMaxBytes, serializeWithinMaxBytes } from '../emit/limits';
-import { applyAdornments, sealLogStatement } from '../emit/pipeline';
+import { applyAdornments, mergeRequestContext, sealLogStatement } from '../emit/pipeline';
 import type { Logger } from '../interfaces/Logger';
 import type { LoggerConfig } from '../interfaces/LoggerConfig';
 import type { LoggerFactory } from '../interfaces/LoggerFactory';
@@ -211,7 +211,8 @@ export class ConsoleLogger implements Logger {
     statement.level = level;
     statement.fmt = MUTS_LOG_FORMAT;
 
-    const adorned: LoggerStatement = applyAdornments(statement, this.adornments);
+    const contextual: LoggerStatement = mergeRequestContext(statement);
+    const adorned: LoggerStatement = applyAdornments(contextual, this.adornments);
     return this.readableOutput(sealLogStatement(adorned, this.filters));
   }
 

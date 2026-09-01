@@ -11,13 +11,16 @@ import { LoggerFilter, ToRedact } from './interfaces/LoggerFilter';
 import { LoggerStatement } from './interfaces/LoggerStatement';
 import { LogLevelString } from './interfaces/LogLevelString';
 import { LoggerService } from './LoggerService';
+import { MUTS } from './MUTS';
 
+export type { LogEnvironment, RequestContext, RequestContextInput } from './context/requestContext';
 export {
   Logger,
   LoggerConfig,
   LogLevelString,
   LoggerFactory,
   LoggerService,
+  MUTS,
   LoggerFilter,
   LoggerStatement,
   ToRedact,

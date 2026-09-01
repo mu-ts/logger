@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LoggerService } from '../../src';
-import { isDebugSampled, parseSampleRate, refreshSampling, resetSamplingForTests } from '../../src/emit/sampling';
+import { LoggerService, MUTS } from '../../src';
+import * as randomUnitModule from '../../src/emit/randomUnit';
+import {
+  isDebugSampled,
+  parseSampleRate,
+  refreshSampling,
+  resetSamplingForTests,
+  rollSampled,
+} from '../../src/emit/sampling';
 
 describe('emit/sampling', () => {
   beforeEach(() => {
@@ -33,25 +40,44 @@ describe('emit/sampling', () => {
     });
   });
 
+  describe('rollSampled', () => {
+    it('returns false for rate 0 without drawing randomness', () => {
+      const unit = vi.spyOn(randomUnitModule, 'randomUnitFloat');
+      expect(rollSampled(0)).toBe(false);
+      expect(unit).not.toHaveBeenCalled();
+    });
+
+    it('returns true for rate 1 without drawing randomness', () => {
+      const unit = vi.spyOn(randomUnitModule, 'randomUnitFloat');
+      expect(rollSampled(1)).toBe(true);
+      expect(unit).not.toHaveBeenCalled();
+    });
+
+    it('compares randomUnitFloat against fractional rates', () => {
+      const unit = vi.spyOn(randomUnitModule, 'randomUnitFloat');
+      unit.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+      expect(rollSampled(0.5)).toBe(true);
+      expect(rollSampled(0.5)).toBe(false);
+    });
+  });
+
   describe('refreshSampling', () => {
     it('never samples when the rate is 0', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '0');
-      vi.spyOn(Math, 'random').mockReturnValue(0);
       refreshSampling();
       expect(isDebugSampled()).toBe(false);
     });
 
     it('always samples when the rate is 1', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '1');
-      vi.spyOn(Math, 'random').mockReturnValue(0.999);
       refreshSampling();
       expect(isDebugSampled()).toBe(true);
     });
 
     it('re-rolls on each refresh', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '0.5');
-      const random = vi.spyOn(Math, 'random');
-      random.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+      const unit = vi.spyOn(randomUnitModule, 'randomUnitFloat');
+      unit.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
 
       refreshSampling();
       expect(isDebugSampled()).toBe(true);
@@ -62,9 +88,32 @@ describe('emit/sampling', () => {
 
     it('never refreshed is false even if LOG_SAMPLE_RATE=1', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '1');
-      const random = vi.spyOn(Math, 'random');
+      const unit = vi.spyOn(randomUnitModule, 'randomUnitFloat');
       expect(isDebugSampled()).toBe(false);
-      expect(random).not.toHaveBeenCalled();
+      expect(unit).not.toHaveBeenCalled();
+    });
+
+    it('reads debugSampled from MUTS.run context without process-wide refresh', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+
+      MUTS.run({ awsRequestId: 'req-1' }, () => {
+        expect(isDebugSampled()).toBe(true);
+      });
+
+      expect(isDebugSampled()).toBe(false);
+    });
+
+    it('does not leak legacy process-wide sampling after MUTS.run exits', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '1');
+      refreshSampling();
+      expect(isDebugSampled()).toBe(true);
+
+      vi.stubEnv('LOG_SAMPLE_RATE', '0');
+      MUTS.run({ awsRequestId: 'req-2' }, () => {
+        expect(isDebugSampled()).toBe(false);
+      });
+
+      expect(isDebugSampled()).toBe(false);
     });
   });
 
@@ -83,8 +132,8 @@ describe('emit/sampling', () => {
 
     it('refreshSampling re-rolls the window', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '0.5');
-      const random = vi.spyOn(Math, 'random');
-      random.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+      const unit = vi.spyOn(randomUnitModule, 'randomUnitFloat');
+      unit.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
 
       LoggerService.refreshSampling();
       expect(LoggerService.isDebugSampled()).toBe(true);

@@ -1,3 +1,4 @@
+import { REQUEST_CONTEXT_FIELD_KEYS } from '../context/requestContext';
 import type { LoggerStatement } from '../interfaces/LoggerStatement';
 
 export const TRUNCATED_FALLBACK_LINE = '{"_truncated":true}';
@@ -94,15 +95,26 @@ function shrinkField(
   return best;
 }
 
+function appendContextFields(statement: LoggerStatement, envelope: CapRecord): CapRecord {
+  const next: CapRecord = { ...envelope };
+  for (const key of REQUEST_CONTEXT_FIELD_KEYS) {
+    const value: string | undefined = statement[key];
+    if (value !== undefined && value !== '') {
+      next[key] = value;
+    }
+  }
+  return next;
+}
+
 function minimalEnvelope(statement: LoggerStatement): CapRecord {
-  return {
+  return appendContextFields(statement, {
     fmt: statement.fmt,
     name: statement.name,
     level: statement.level,
     msg: '[truncated]',
     _truncated: true,
     at: statement.at,
-  };
+  });
 }
 
 function dropOptionalFields(

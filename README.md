@@ -15,7 +15,7 @@ Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is
 **4.x beta (this branch):** install an exact prerelease. Do not float on `@beta` alone in canaries:
 
 ```bash
-npm install -E @mu-ts/logger@4.0.0-beta.2
+npm install -E @mu-ts/logger@4.0.0-beta.3
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for breaking changes vs 3.2.3 and the promote checklist.
@@ -46,20 +46,35 @@ A string that ends with `()` becomes `func`. The next string becomes `msg`. Plai
 this.logger.error('settle()', 'capture failed', error, { avid, provider });
 ```
 
-`LoggerService.named('SettleService')` is the same call with a fixed name. Keep using `named()` until `MUTS` ships.
+`LoggerService.named('SettleService')` is the same call with a fixed name. Keep using `named()` until `MUTS.logger()` ships.
 
-## Coming later in 4.0
+## Bind request context with MUTS.run()
 
-`MUTS` is not exported in this beta. The next block is the intended facade. You cannot import `MUTS` yet.
+Wrap each Lambda handler (or HTTP request) in `MUTS.run()`. Context fields appear on every log line. One DEBUG sample rolls per invocation.
 
 ```ts
-import { MUTS } from '@mu-ts/logger';
+import { LoggerService, MUTS } from '@mu-ts/logger';
+import type { Context } from 'aws-lambda';
 
-this.logger = MUTS.logger(this.constructor.name);
-this.metrics = MUTS.metrics(this.constructor.name);
+export async function handler(event: unknown, context: Context) {
+  return MUTS.run(
+    {
+      awsRequestId: context.awsRequestId,
+      correlationId: context.awsRequestId,
+      service: process.env.SERVICE_NAME ?? 'unknown',
+      environment: (process.env.STAGE as 'development' | 'integration' | 'production') ?? 'development',
+    },
+    async () => {
+      const logger = LoggerService.named(SettleService.name);
+      logger.info('settle()', 'provider accepted', { avid, provider, outcome: 'accepted' });
+    },
+  );
+}
 ```
 
-4.0 also adds compact single-line JSON, whole-event redaction, and a boot field `fmt: muts-v4` on modern lines.
+`MUTS.logger()` and `MUTS.metrics()` are not exported yet. Only `MUTS.run()` ships in this beta.
+
+Legacy handlers may still call `LoggerService.refreshSampling()` at entry without `MUTS.run()`. That path keeps a process-wide sample window until you migrate.
 
 ## Set LOG_LEVEL
 
@@ -86,7 +101,7 @@ A logger emits its own level and every level above it.
 | `LOG_SAMPLE_RATE` | Float in `[0, 1]` | `0` (no DEBUG elevation) |
 | `LOG_MAX_BYTES` | Positive integer | No cap |
 
-`LOG_SAMPLE_RATE` is one decision per invocation window, not per line. Call `LoggerService.refreshSampling()` at Lambda handler entry. Elevation requires that explicit refresh. `isDebugSampled()` does not roll on read. Until you refresh, it is false even if `LOG_SAMPLE_RATE=1`. Until AsyncLocalStorage lands in Phase 4, the window is process-wide after each refresh.
+`LOG_SAMPLE_RATE` is one decision per invocation, not per line. `MUTS.run()` at handler entry rolls the sample and binds context. Legacy `LoggerService.refreshSampling()` still works without ALS. Elevation requires an explicit roll. `isDebugSampled()` does not roll on read. Until you roll, it is false even if `LOG_SAMPLE_RATE=1`.
 
 When the window is sampled, `debug()` emits even if `LOG_LEVEL=info`. Sampling does not elevate when the logger level is `warn` or stricter. `isTrace()` stays level-gated. TRACE payloads never elevate through sampling.
 

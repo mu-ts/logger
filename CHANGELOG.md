@@ -2,6 +2,39 @@
 
 All notable changes to this project are documented here.
 
+## [4.0.0-beta.3] — 2026-09-01
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.
+
+### Install (canary)
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.3
+```
+
+### Added
+
+- `MUTS.run()` binds AsyncLocalStorage request context for one invocation. Fields `awsRequestId`, `correlationId`, `service`, and `environment` merge onto every log line.
+- Request-scoped DEBUG sampling. `MUTS.run()` rolls one `LOG_SAMPLE_RATE` decision per invocation. `isDebugSampled()` reads the ALS store first, then falls back to the legacy process-wide window from `refreshSampling()`.
+- ALC JSON mode matrix specs. Emitted lines stay parseable JSON (not double-encoded strings).
+
+### Fixed before publish
+
+- Legacy `refreshSampling()` state no longer leaks DEBUG elevation after `MUTS.run()` exits or across warm invocations.
+- Redaction failure and `LOG_MAX_BYTES` minimal envelopes keep bound context fields.
+- Context string fields are bounded to 256 UTF-8 bytes at `MUTS.run()` bind time.
+
+### Changed
+
+- `LoggerService.refreshSampling()` updates the current ALS store when called inside `MUTS.run()`. Prefer `MUTS.run()` at handler entry.
+- DEBUG sampling uses `crypto.randomBytes` via `randomUnitFloat()` instead of `Math.random()`.
+- README documents the Lambda handler wrapper pattern.
+
+### Not yet in this beta
+
+- `MUTS.logger()` / `MUTS.metrics()` facade (still coming in 4.0).
+- Optional Pino peer emit engine.
+
 ## [4.0.0-beta.2] — 2026-09-01
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.

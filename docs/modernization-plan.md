@@ -2,8 +2,8 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Integration line is `v4-beta` (`4.0.0-beta.2`). Phases 1–3.6 are on the tip. Phase 3.6 Act On hardening (fail-closed sampling, metadata-only `@inOut`, emitted-line `LOG_MAX_BYTES`, ALC JSON guidance) stays on this pin before canary. Next is Phase 4 (ALS context / request-level DEBUG sampling). `master` stays on 3.2.x until promote.
-**Package:** `@mu-ts/logger` `4.0.0-beta.2` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
+**Status:** Integration line is `v4-beta` (`4.0.0-beta.3`). Phases 1–4 are on the tip. Next is Phase 5 (`MUTS.logger` / `MUTS.metrics` EMF). `master` stays on 3.2.x until promote.
+**Package:** `@mu-ts/logger` `4.0.0-beta.3` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
 **Related:** [Logging standards v2](./logging-standards-v2.md)
 
 ## Why 4.x redesigns the facade
@@ -75,8 +75,8 @@ Each phase ends in a check. npm `beta` is for pinned canaries. `latest` waits fo
 2. Compact JSON, boot marker, `LOG_PRETTY`. **Done.**
 3. Whole-tree redaction; org filters on by default. **Done.** Child inherits filters and adornments.
 4. **Phase 3.5.** **Done.** Sealed redact-before-sink; denylist normalizer; Luhn-gated card digits; Buffer/`toJSON` handling; idempotent `named()`; adornment reserved keys. Pin `4.0.0-beta.1`.
-5. **Phase 3.6.** **Done, with Act On hardening before canary.** Deprecate `@inOut` / `@duration`; `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`; ALC JSON guidance. Pin `4.0.0-beta.2`.
-6. **Phase 4.** AsyncLocalStorage context via `MUTS.run()`; request-level DEBUG sampling.
+5. **Phase 3.6.** **Done.** Deprecate `@inOut` / `@duration`; `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`; ALC JSON guidance. Pin `4.0.0-beta.2`.
+6. **Phase 4.** **Done.** AsyncLocalStorage context via `MUTS.run()`; request-level DEBUG sampling; context on every line. Pin `4.0.0-beta.3`.
 7. **Phase 5.** `MUTS.logger` / `MUTS.metrics` (EMF). Keep `LoggerService.named()` as alias.
 8. **Phase 6.** Emit-engine decision (Pino / Powertools / custom). One PCI surface. Publish `4.0.0` to `latest` after soak.
 
@@ -100,4 +100,4 @@ A required Pino dependency would add weight to every Lambda. The optional peer a
 
 ## Where the work sits
 
-Docs and Phases 1–3.6 are on `v4-beta`. Pin `4.0.0-beta.2` for a payment-path canary after Act On hardening. A wiki mirror is optional.
+Docs and Phases 1–4 are on `v4-beta`. Pin `4.0.0-beta.3` for a payment-path canary with request context. A wiki mirror is optional.

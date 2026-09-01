@@ -143,15 +143,15 @@ export class LoggerService {
 
   /**
    * Roll one invocation-window DEBUG sample from LOG_SAMPLE_RATE.
-   * Call at Lambda handler entry until ALS lands in Phase 4.
+   * Prefer MUTS.run() at Lambda handler entry. Legacy callers may still call this directly.
    */
   public static refreshSampling(): void {
     refreshSampling();
   }
 
   /**
-   * Current invocation-window sample. True only after refreshSampling() rolled true.
-   * Does not roll. Returns false until refreshSampling() runs.
+   * Current invocation DEBUG sample. True after MUTS.run() or refreshSampling() rolled true.
+   * Does not roll. Returns false outside ALS until refreshSampling() runs.
    */
   public static isDebugSampled(): boolean {
     return isDebugSampled();

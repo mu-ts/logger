@@ -166,6 +166,27 @@ describe('emit/limits', () => {
       expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(160);
     });
 
+    it('keeps bound context fields on the minimal envelope', () => {
+      const statement: LoggerStatement = envelope({
+        msg: 'hi',
+        awsRequestId: 'aws-ctx-1',
+        correlationId: 'corr-ctx-2',
+        service: 'payments',
+        environment: 'production',
+        data: { pad: 'x'.repeat(4000) },
+        err: { message: 'f'.repeat(4000), stack: 's'.repeat(4000) } as Error,
+      });
+      const line: string = serializeWithinMaxBytes(statement, 220, compact);
+      const capped: Record<string, unknown> = JSON.parse(line) as Record<string, unknown>;
+
+      expect(capped.msg).toBe('[truncated]');
+      expect(capped.awsRequestId).toBe('aws-ctx-1');
+      expect(capped.correlationId).toBe('corr-ctx-2');
+      expect(capped.service).toBe('payments');
+      expect(capped.environment).toBe('production');
+      expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(220);
+    });
+
     it('keeps an oversize err path at or under maxBytes', () => {
       const statement: LoggerStatement = envelope({
         msg: 'boom',

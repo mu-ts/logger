@@ -128,6 +128,8 @@ IaC owns the deployed default. Do not bake a permanent production override into 
 
 Bind these at handler entry so they appear on every line. Some fields let you group. Some fields let you open one request.
 
+Use `MUTS.run()` at Lambda handler entry (see package README). Pass ids only in context fields. Do not put raw headers, tokens, or cookies in `correlationId` or `awsRequestId`.
+
 | Field | Required | Why |
 |-------|----------|-----|
 | `awsRequestId` | Yes | Pinpoint. This Lambda invocation. Join to platform logs and X-Ray. |
@@ -154,8 +156,8 @@ Cost is how expensive each line is. Sparse INFO is not "delete INFO". A few outc
 4. **Retries go to metrics.** Increment a counter on each try. Log a WARN at a defined threshold. Log ERROR on the final failure.
 5. **Sample high-volume success.** Always keep ERROR. Sample routine success INFO on hot paths when volume hurts, such as health checks.
 6. **Retention.** Set explicit retention on every log group. A starting point is 30 to 90 days in production, shorter in integration. Do not leave retention as Never expire.
-7. **Payload caps.** Prefer ids and counts in `data`. Set `LOG_MAX_BYTES` so a sealed line that still overflows drops `data`, strips `err` and `errs` stacks, then shortens `msg`, then emits a minimal `{ fmt, name, level, msg: '[truncated]', _truncated: true, at }` envelope. The cap is the UTF-8 size of the emitted string, including pretty output.
-8. **Sampled DEBUG.** Set `LOG_SAMPLE_RATE` in `[0, 1]`. Call `LoggerService.refreshSampling()` at handler entry. Elevation requires that refresh. `isDebugSampled()` does not roll on read. One decision per invocation window. Sampling can elevate `debug()` when `LOG_LEVEL=info`. It does not elevate at `warn` or stricter. It never elevates `isTrace()`.
+7. **Payload caps.** Prefer ids and counts in `data`. Set `LOG_MAX_BYTES` so a sealed line that still overflows drops `data`, strips `err` and `errs` stacks, then shortens `msg`, then emits a minimal envelope that keeps `awsRequestId`, `correlationId`, `service`, and `environment` when bound. The cap is the UTF-8 size of the emitted string, including pretty output.
+8. **Sampled DEBUG.** Set `LOG_SAMPLE_RATE` in `[0, 1]`. Wrap the handler in `MUTS.run()` at entry. That rolls one sample per invocation and binds context on every line. Legacy `LoggerService.refreshSampling()` still works for unmigrated handlers. Elevation requires an explicit roll. `isDebugSampled()` does not roll on read. Sampling can elevate `debug()` when `LOG_LEVEL=info`. It does not elevate at `warn` or stricter. It never elevates `isTrace()`.
 9. **Lambda Advanced Logging Controls.** Application log-level filtering requires Lambda `LogFormat: JSON`. AWS does not double-encode logs that are already JSON. Production default is `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO` when you are not sampling. When `LOG_SAMPLE_RATE > 0`, ALC must allow DEBUG, typically `applicationLogLevel=DEBUG`. Otherwise Lambda drops sampled `console.debug` lines.
 
 ## Message text

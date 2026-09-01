@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CreditCardLoggerFilter } from '../../src';
-import { applyAdornments, RESERVED_ADORNMENT_KEYS, sealLogStatement } from '../../src/emit/pipeline';
+import { CreditCardLoggerFilter, MUTS } from '../../src';
+import { applyAdornments, mergeRequestContext, RESERVED_ADORNMENT_KEYS, sealLogStatement } from '../../src/emit/pipeline';
 import * as redact from '../../src/emit/redact';
 import type { LoggerStatement } from '../../src/interfaces/LoggerStatement';
 import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
@@ -9,6 +9,39 @@ import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
 describe('emit/pipeline', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe('mergeRequestContext', () => {
+    it('returns the same statement when no ALS context is bound', () => {
+      const statement: LoggerStatement = {
+        name: 'pay',
+        level: 'info',
+        at: new Date(),
+      };
+      expect(mergeRequestContext(statement)).toBe(statement);
+    });
+
+    it('merges ALS context fields onto the statement', () => {
+      MUTS.run(
+        {
+          awsRequestId: 'aws-1',
+          correlationId: 'corr-2',
+          service: 'payments',
+          environment: 'production',
+        },
+        () => {
+          const merged: LoggerStatement = mergeRequestContext({
+            name: 'pay',
+            level: 'info',
+            at: new Date(),
+          });
+          expect(merged.awsRequestId).toBe('aws-1');
+          expect(merged.correlationId).toBe('corr-2');
+          expect(merged.service).toBe('payments');
+          expect(merged.environment).toBe('production');
+        },
+      );
+    });
   });
 
   describe('applyAdornments', () => {
@@ -56,6 +89,8 @@ describe('emit/pipeline', () => {
       expect(RESERVED_ADORNMENT_KEYS.has('errs')).toBe(true);
       expect(RESERVED_ADORNMENT_KEYS.has('at')).toBe(true);
       expect(RESERVED_ADORNMENT_KEYS.has('_truncated')).toBe(true);
+      expect(RESERVED_ADORNMENT_KEYS.has('awsRequestId')).toBe(true);
+      expect(RESERVED_ADORNMENT_KEYS.has('correlationId')).toBe(true);
     });
   });
 
@@ -71,6 +106,39 @@ describe('emit/pipeline', () => {
 
       expect(String(sealed.at)).toBe('>>> REDACTED <<<');
       expect(sealed.msg).toBe('ok');
+    });
+
+    it('preserves context fields when redaction throws', () => {
+      vi.spyOn(redact, 'redactDeep').mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+
+      const at: Date = new Date();
+      const sealed: LoggerStatement = sealLogStatement({
+        name: 'pay',
+        level: 'warn',
+        fmt: MUTS_LOG_FORMAT,
+        msg: 'should not leak',
+        func: 'settle()',
+        at,
+        awsRequestId: 'aws-99',
+        correlationId: 'corr-88',
+        service: 'payments',
+        environment: 'integration',
+      });
+
+      expect(sealed).toEqual({
+        fmt: MUTS_LOG_FORMAT,
+        name: 'pay',
+        level: 'warn',
+        msg: 'log serialization failed',
+        func: 'settle()',
+        at,
+        awsRequestId: 'aws-99',
+        correlationId: 'corr-88',
+        service: 'payments',
+        environment: 'integration',
+      });
     });
 
     it('preserves the envelope when redaction throws', () => {

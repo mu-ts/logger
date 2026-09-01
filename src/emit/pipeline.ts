@@ -1,6 +1,17 @@
 import { redactDeep } from './redact';
+import { getRequestContext, REQUEST_CONTEXT_FIELD_KEYS } from '../context/requestContext';
 import type { LoggerFilter } from '../interfaces/LoggerFilter';
 import type { LoggerStatement } from '../interfaces/LoggerStatement';
+
+function copyContextFields(source: LoggerStatement, target: LoggerStatement): LoggerStatement {
+  for (const key of REQUEST_CONTEXT_FIELD_KEYS) {
+    const value: string | undefined = source[key];
+    if (value !== undefined && value !== '') {
+      target[key] = value;
+    }
+  }
+  return target;
+}
 
 export const RESERVED_ADORNMENT_KEYS: ReadonlySet<string> = new Set([
   'level',
@@ -14,7 +25,34 @@ export const RESERVED_ADORNMENT_KEYS: ReadonlySet<string> = new Set([
   'func',
   'clazz',
   '_truncated',
+  'awsRequestId',
+  'correlationId',
+  'service',
+  'environment',
 ]);
+
+/**
+ * Merge AsyncLocalStorage request context onto the statement.
+ */
+export function mergeRequestContext(statement: LoggerStatement): LoggerStatement {
+  const ctx = getRequestContext();
+  if (!ctx) {
+    return statement;
+  }
+
+  const merged: LoggerStatement & Record<string, string | undefined> = {
+    ...statement,
+  } as LoggerStatement & Record<string, string | undefined>;
+
+  for (const key of REQUEST_CONTEXT_FIELD_KEYS) {
+    const value: string | undefined = ctx[key];
+    if (value !== undefined && value !== '') {
+      merged[key] = value;
+    }
+  }
+
+  return merged;
+}
 
 /**
  * Copy adornments onto the statement. Reserved core fields are never overwritten.
@@ -48,7 +86,7 @@ export function sealLogStatement(
   try {
     return redactDeep(statement, filters);
   } catch {
-    return {
+    const fallback: LoggerStatement = {
       fmt: statement.fmt,
       name: statement.name,
       level: statement.level,
@@ -56,5 +94,6 @@ export function sealLogStatement(
       func: statement.func,
       at: statement.at instanceof Date ? statement.at : new Date(),
     };
+    return copyContextFields(statement, fallback);
   }
 }

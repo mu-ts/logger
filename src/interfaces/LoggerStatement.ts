@@ -12,4 +12,8 @@ export interface LoggerStatement {
   errs?: Error[];
   data?: Record<string, unknown>;
   _truncated?: boolean;
+  awsRequestId?: string;
+  correlationId?: string;
+  service?: string;
+  environment?: string;
 }
