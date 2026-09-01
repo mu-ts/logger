@@ -25,6 +25,18 @@ export default defineConfig({
         branches: 82,
         functions: 100,
         statements: 94,
+        'src/emit/emf.ts': {
+          branches: 78,
+          lines: 96,
+          statements: 96,
+          functions: 100,
+        },
+        'src/metrics/EmfMetrics.ts': {
+          branches: 60,
+          lines: 85,
+          statements: 85,
+          functions: 100,
+        },
       },
     },
   },

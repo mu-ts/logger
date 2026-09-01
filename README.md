@@ -15,7 +15,7 @@ Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is
 **4.x beta (this branch):** install an exact prerelease. Do not float on `@beta` alone in canaries:
 
 ```bash
-npm install -E @mu-ts/logger@4.0.0-beta.3
+npm install -E @mu-ts/logger@4.0.0-beta.4
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for breaking changes vs 3.2.3 and the promote checklist.
@@ -46,7 +46,7 @@ A string that ends with `()` becomes `func`. The next string becomes `msg`. Plai
 this.logger.error('settle()', 'capture failed', error, { avid, provider });
 ```
 
-`LoggerService.named('SettleService')` is the same call with a fixed name. Keep using `named()` until `MUTS.logger()` ships.
+`LoggerService.named('SettleService')` is the same call as `MUTS.logger('SettleService')`.
 
 ## Bind request context with MUTS.run()
 
@@ -65,14 +65,12 @@ export async function handler(event: unknown, context: Context) {
       environment: (process.env.STAGE as 'development' | 'integration' | 'production') ?? 'development',
     },
     async () => {
-      const logger = LoggerService.named(SettleService.name);
+      const logger = MUTS.logger(SettleService.name);
       logger.info('settle()', 'provider accepted', { avid, provider, outcome: 'accepted' });
     },
   );
 }
 ```
-
-`MUTS.logger()` and `MUTS.metrics()` are not exported yet. Only `MUTS.run()` ships in this beta.
 
 Legacy handlers may still call `LoggerService.refreshSampling()` at entry without `MUTS.run()`. That path keeps a process-wide sample window until you migrate.
 
@@ -180,13 +178,17 @@ if (this.logger.isTrace()) {
 
 ## Record metrics
 
-Rates, counts, and latency belong in metrics, not INFO lines. `MUTS.metrics` is the planned 4.0 helper. It is not in this beta.
+Rates, counts, and latency belong in metrics, not INFO lines. Use `MUTS.metrics()` inside `MUTS.run()` so allowlisted dimensions (`service`, `environment`, `name`) merge from context.
 
 ```ts
-this.metrics = MUTS.metrics(this.constructor.name);
+MUTS.run({ service: 'payments', environment: 'production', awsRequestId: context.awsRequestId }, () => {
+  MUTS.metrics(SettleService.name).count('settle.retry');
+});
 ```
 
-Until that ships, emit service metrics the way you do today. Do not use INFO as a counter.
+Optional env `METRICS_NAMESPACE` overrides the CloudWatch namespace (slashes allowed, e.g. `Authvia/Payments`). Default is the component name passed to `metrics()`.
+
+EMF lines go to stdout on `console.log`, separate from log JSON. Do not use INFO as a counter.
 
 ## Read the output
 
@@ -210,11 +212,11 @@ Entry and exit logging from `@inOut` defaults to `debug` and writes metadata onl
 
 ## Migrate toward 4.0
 
-1. Keep `LoggerService.named()` until `MUTS` ships.
+1. Prefer `MUTS.logger()` and `MUTS.metrics()` with `MUTS.run()` at handler entry.
 2. Rely on default org filters. Extra filters on `named()` merge with them; they do not replace them.
 3. Destructure `data` and keep secrets out of fields on purpose.
 4. Drive levels with `LOG_LEVEL` and class names. Use `!` only when you must override a coded level.
-5. When 4.0 lands, switch constructors to `MUTS.logger` and `MUTS.metrics`.
+5. `LoggerService.named()` remains an alias for `MUTS.logger()`.
 6. Expect compact JSON and `fmt: muts-v4` on modern lines. The call shape of `func`, message, and fields stays.
 
 ## Related

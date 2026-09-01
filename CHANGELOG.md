@@ -2,6 +2,32 @@
 
 All notable changes to this project are documented here.
 
+## [4.0.0-beta.4] — 2026-09-01
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Install (canary)
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.4
+```
+
+### Added
+
+- `MUTS.logger()` as an alias for `LoggerService.named()`.
+- `MUTS.metrics()` writes thin EMF count lines to stdout. Allowlisted dimensions: `service`, `environment`, `name` (from ALS context and the component name). Optional env `METRICS_NAMESPACE` overrides the CloudWatch namespace (slashes allowed, e.g. `Authvia/Payments`).
+
+### Fixed before publish
+
+- Reject EMF metric names that collide with `_aws` or dimension keys (`name`, `service`, `environment`).
+- Validate `METRICS_NAMESPACE` with a CloudWatch namespace charset; fall back to the component name with one warning when invalid.
+- Allow digit-leading metric names such as `5xx.rate`.
+- `MUTS.resetMetricsForTests()` clears the metrics cache in specs.
+
+### Not yet in this beta
+
+- Optional Pino peer emit engine.
+
 ## [4.0.0-beta.3] — 2026-09-01
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**. It does not update `latest`.
