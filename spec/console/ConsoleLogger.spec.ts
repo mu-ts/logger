@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreditCardLoggerFilter, inOut, LoggerService, type LoggerConfig, type LoggerFactory, type LoggerFilter, type LogLevelString } from '../../src';
 import { ConsoleLogger } from '../../src/console/ConsoleLogger';
 import { resetEmitStateForTests } from '../../src/emit/format';
+import { buildStatement } from '../../src/emit/statement';
 import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
 
 describe('ConsoleLogger', () => {
@@ -232,68 +233,63 @@ describe('ConsoleLogger', () => {
     });
 
     it('should log clazz', () => {
-      const response: { clazz?: string } = (logger as unknown as { toStatement: (...args: unknown[]) => { clazz?: string } })
-        .toStatement('info', { clazz: 'SpecialClass' });
+      const response = buildStatement('TestLogger', 'info', [{ clazz: 'SpecialClass' }], { framework: '@mu-ts' }, mockFilters);
       expect(response.clazz).toBe('SpecialClass');
     });
 
     it('should log error', () => {
-      let response: { err?: { type?: string }; errs?: unknown[] } = (
-        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown[] } }
-      ).toStatement('info', new Error('Big problem'));
+      let response = buildStatement('TestLogger', 'info', [new Error('Big problem')], { framework: '@mu-ts' }, mockFilters);
       expect(response.err?.type).toBe('Error');
 
-      response = (
-        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown[] } }
-      ).toStatement('info', new Error('Big problem'), new Error('Big problem2'));
+      response = buildStatement(
+        'TestLogger',
+        'info',
+        [new Error('Big problem'), new Error('Big problem2')],
+        { framework: '@mu-ts' },
+        mockFilters,
+      );
       expect(response.errs).toHaveLength(2);
 
-      response = (
-        logger as unknown as { toStatement: (...args: unknown[]) => { err?: { type?: string }; errs?: unknown[] } }
-      ).toStatement('info', new Error('a'), new Error('b'), new Error('c'));
+      response = buildStatement(
+        'TestLogger',
+        'info',
+        [new Error('a'), new Error('b'), new Error('c')],
+        { framework: '@mu-ts' },
+        mockFilters,
+      );
       expect(response.errs).toHaveLength(3);
     });
 
     it('skips null params without throwing', () => {
-      const response: { msg?: string } = (
-        logger as unknown as { toStatement: (...args: unknown[]) => { msg?: string } }
-      ).toStatement('info', null, 'hello');
+      const response = buildStatement('TestLogger', 'info', [null, 'hello'], { framework: '@mu-ts' }, mockFilters);
       expect(response.msg).toBe('hello');
     });
 
     it('does not let adornments overwrite level or fmt', () => {
-      const guarded = new ConsoleLogger(
+      const response = buildStatement(
+        'AdornGuard',
+        'info',
+        ['hello'],
         {
-          name: 'AdornGuard',
-          level: 'info',
-          adornments: {
-            level: 'trace',
-            fmt: 'hacked',
-            svc: 'payments',
-          },
+          level: 'trace',
+          fmt: 'hacked',
+          svc: 'payments',
         },
-        mockFactory,
         mockFilters,
       );
 
-      const response: { level?: string; fmt?: string; svc?: string } = (
-        guarded as unknown as { toStatement: (...args: unknown[]) => { level?: string; fmt?: string; svc?: string } }
-      ).toStatement('info', 'hello');
-
       expect(response.level).toBe('info');
       expect(response.fmt).toBe(MUTS_LOG_FORMAT);
-      expect(response.svc).toBe('payments');
+      expect((response as { svc?: string }).svc).toBe('payments');
     });
 
     it('should log function', () => {
-      const response: { func?: string } = (logger as unknown as { toStatement: (...args: unknown[]) => { func?: string } })
-        .toStatement('info', { func: 'specialFunc()' });
+      const response = buildStatement('TestLogger', 'info', [{ func: 'specialFunc()' }], { framework: '@mu-ts' }, mockFilters);
       expect(response.func).toBe('specialFunc()');
     });
 
     it('should log msg', () => {
-      const response: { msg?: string } = (logger as unknown as { toStatement: (...args: unknown[]) => { msg?: string } })
-        .toStatement('info', { msg: 'special msg' });
+      const response = buildStatement('TestLogger', 'info', [{ msg: 'special msg' }], { framework: '@mu-ts' }, mockFilters);
       expect(response.msg).toBe('special msg');
     });
   });

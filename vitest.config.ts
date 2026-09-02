@@ -21,10 +21,10 @@ export default defineConfig({
       reportsDirectory: './coverage',
       include: ['src/**/*.ts'],
       thresholds: {
-        lines: 97,
-        branches: 82,
-        functions: 100,
-        statements: 94,
+        'lines': 97,
+        'branches': 82,
+        'functions': 100,
+        'statements': 94,
         'src/emit/emf.ts': {
           branches: 78,
           lines: 96,

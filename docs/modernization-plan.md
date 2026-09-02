@@ -2,9 +2,9 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Integration line is `v4-beta` (`4.0.0-beta.4`). Phases 1–5 are on the tip. Next is Phase 6 (emit-engine decision, soak, `4.0.0` promote). `master` stays on 3.2.x until promote.
-**Package:** `@mu-ts/logger` `4.0.0-beta.4` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
-**Related:** [Logging standards v2](./logging-standards-v2.md)
+**Status:** Integration line is `v4-beta` (`4.0.0-beta.5`). Phase 6 scaffold (ADR + optional Pino peer) is on the tip. Next: soak, then `4.0.0` promote. `master` stays on 3.2.x until promote.
+**Package:** `@mu-ts/logger` `4.0.0-beta.5` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
+**Related:** [Logging standards v2](./logging-standards-v2.md), [ADR 0001 emit engine](./adr/0001-emit-engine.md)
 
 ## Why 4.x redesigns the facade
 
@@ -78,7 +78,7 @@ Each phase ends in a check. npm `beta` is for pinned canaries. `latest` waits fo
 5. **Phase 3.6.** **Done.** Deprecate `@inOut` / `@duration`; `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`; ALC JSON guidance. Pin `4.0.0-beta.2`.
 6. **Phase 4.** **Done.** AsyncLocalStorage context via `MUTS.run()`; request-level DEBUG sampling; context on every line. Pin `4.0.0-beta.3`.
 7. **Phase 5.** **Done.** `MUTS.logger` / `MUTS.metrics` (EMF). Keep `LoggerService.named()` as alias. Pin `4.0.0-beta.4`.
-8. **Phase 6.** Emit-engine decision (Pino / Powertools / custom). One PCI surface. Publish `4.0.0` to `latest` after soak.
+8. **Phase 6.** **Scaffold done.** ADR + optional Pino peer (`LOG_EMIT_ENGINE`, `EmitSink`). Pin `4.0.0-beta.5`. Soak + promote `4.0.0` to `latest` remains.
 
 Canary a payment-path Lambda on an exact `4.0.0-beta.N` pin after Phase 3.5. Match `@authvia-v3/dynamodb-utils` beta tagging.
 

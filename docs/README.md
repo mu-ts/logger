@@ -6,6 +6,7 @@ These drafts live in this repo. **The repo is canonical.** Confluence is an opti
 |-----|------|-----|
 | Package how-to | [../README.md](../README.md) | Install, `LoggerService.named()`, filters, 4.x migration notes |
 | Modernization plan | [modernization-plan.md](./modernization-plan.md) | CTO / architect review; MUTS facade and 4.x direction |
+| ADR 0001 emit engine | [adr/0001-emit-engine.md](./adr/0001-emit-engine.md) | Pino optional peer decision and PCI sink rule |
 | Logging standards v2 | [logging-standards-v2.md](./logging-standards-v2.md) | Org logging policy (levels, correlation, signal ownership) |
 | Sharing guide | [README.md](./README.md) | How to distribute these drafts |
 

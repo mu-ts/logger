@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented here.
 
+## [4.0.0-beta.5] — 2026-09-01
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Install (canary)
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.5
+```
+
+Optional Pino peer (opt-in emit only):
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.5 pino@^9
+```
+
+### Added
+
+- Optional `pino` peer emit engine via `LOG_EMIT_ENGINE=pino`. Default remains console (`LOG_EMIT_ENGINE=console` or unset). Console is the recommended default on Lambda.
+- `EmitSink` composition: one `ConsoleLogger`, pluggable `ConsoleEmitSink` or `PinoEmitSink`. Pino sink writes pre-serialized lines through `pino.destination({ sync: true })` only; it does not call `pino.info(obj)` or use Pino redact/serializers.
+- ADR [docs/adr/0001-emit-engine.md](docs/adr/0001-emit-engine.md) documents emit-engine decision, Pino feature inventory, and PCI sealed-sink rule.
+- Extracted `buildStatement` / `serializeStatement` in `src/emit/statement.ts`.
+
+### Fixed before publish
+
+- When `LOG_EMIT_ENGINE=pino` and the peer is not installed, emit falls back to console with one warning per process.
+
 ## [4.0.0-beta.4] — 2026-09-01
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
@@ -23,10 +50,6 @@ npm install -E @mu-ts/logger@4.0.0-beta.4
 - Validate `METRICS_NAMESPACE` with a CloudWatch namespace charset; fall back to the component name with one warning when invalid.
 - Allow digit-leading metric names such as `5xx.rate`.
 - `MUTS.resetMetricsForTests()` clears the metrics cache in specs.
-
-### Not yet in this beta
-
-- Optional Pino peer emit engine.
 
 ## [4.0.0-beta.3] — 2026-09-01
 

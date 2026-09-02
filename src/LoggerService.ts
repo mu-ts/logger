@@ -1,4 +1,5 @@
 import { ConsoleLoggerFactory } from './console/ConsoleLoggerFactory';
+import { resetResolveSinkForTests } from './emit/resolveSink';
 import { isDebugSampled, refreshSampling, resetSamplingForTests } from './emit/sampling';
 import { CreditCardLoggerFilter } from './filters/CreditCardLoggerFilter';
 import { SensitiveNameLoggerFilter } from './filters/SensitiveNameLoggerFilter';
@@ -168,6 +169,7 @@ export class LoggerService {
     this.loggerFactory = undefined;
     this.defaultLevels = undefined;
     resetSamplingForTests();
+    resetResolveSinkForTests();
   }
 
   /**
