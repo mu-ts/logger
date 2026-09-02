@@ -2,13 +2,29 @@
 
 All notable changes to this project are documented here.
 
-## [4.0.0-beta.5] — 2026-09-01
+## [4.0.0-beta.6] — 2026-09-01
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
 
 ### Fixed
 
 - False-positive PAN redaction on UUID-shaped `awsRequestId` and `correlationId`. Context id fields skip value-based card scanning; hyphenated and separated-digit PAN patterns are tightened so UUID substrings no longer match.
+
+### Install (canary)
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.6
+```
+
+Optional Pino peer (opt-in emit only):
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.6 pino@^9
+```
+
+## [4.0.0-beta.5] — 2026-09-01
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
 
 ### Install (canary)
 
