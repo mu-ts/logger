@@ -146,9 +146,12 @@ export class ConsoleLogger implements Logger {
       return;
     }
 
-    const line: string = serializeStatement(
+    const emit = serializeStatement(
       buildStatement(this.name, level, params, this.adornments, this.filters),
+      (boot) => {
+        this.sink.write('info', boot);
+      },
     );
-    this.sink.write(level, line);
+    this.sink.write(level, emit);
   }
 }

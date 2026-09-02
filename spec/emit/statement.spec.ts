@@ -39,33 +39,43 @@ describe('emit/statement', () => {
 
   describe('serializeStatement', () => {
     it('emits compact JSON by default', () => {
-      const line: string = serializeStatement(
-        {
-          name: 'pay',
-          level: 'info',
-          msg: 'ok',
-          fmt: MUTS_LOG_FORMAT,
-          at: new Date('2026-01-01T00:00:00.000Z'),
-        },
-        () => undefined,
-      );
-      expect(line).toContain('"fmt":"muts-v4"');
-      expect(line).not.toMatch(/\n\s+"/);
+      const emit = serializeStatement({
+        name: 'pay',
+        level: 'info',
+        msg: 'ok',
+        fmt: MUTS_LOG_FORMAT,
+        at: new Date('2026-01-01T00:00:00.000Z'),
+      });
+      expect(emit.line).toContain('"fmt":"muts-v4"');
+      expect(emit.line).not.toMatch(/\n\s+"/);
+      expect(emit.value).toMatchObject({ fmt: MUTS_LOG_FORMAT, msg: 'ok' });
+      expect(JSON.stringify(emit.value)).toBe(emit.line);
     });
 
     it('pretty-prints when LOG_PRETTY is set', () => {
       vi.stubEnv('LOG_PRETTY', '1');
-      const line: string = serializeStatement(
-        {
-          name: 'pay',
-          level: 'info',
-          msg: 'ok',
-          fmt: MUTS_LOG_FORMAT,
-          at: new Date('2026-01-01T00:00:00.000Z'),
-        },
-        () => undefined,
-      );
-      expect(line).toContain('\n  "msg"');
+      const emit = serializeStatement({
+        name: 'pay',
+        level: 'info',
+        msg: 'ok',
+        fmt: MUTS_LOG_FORMAT,
+        at: new Date('2026-01-01T00:00:00.000Z'),
+      });
+      expect(emit.line).toContain('\n  "msg"');
+    });
+
+    it('forces compact under ALC JSON even when LOG_PRETTY is set', () => {
+      vi.stubEnv('AWS_LAMBDA_LOG_FORMAT', 'JSON');
+      vi.stubEnv('LOG_PRETTY', '1');
+      const emit = serializeStatement({
+        name: 'pay',
+        level: 'info',
+        msg: 'ok',
+        fmt: MUTS_LOG_FORMAT,
+        at: new Date('2026-01-01T00:00:00.000Z'),
+      });
+      expect(emit.line).not.toMatch(/\n\s+"/);
+      expect(JSON.stringify(emit.value)).toBe(emit.line);
     });
   });
 });

@@ -13,6 +13,6 @@ describe('emit/sinks/loadPino', () => {
   it('creates a default PinoEmitSink when the peer is present', () => {
     const sink = new PinoEmitSink();
     expect(sink).toBeInstanceOf(PinoEmitSink);
-    expect(() => sink.write('info', '{"msg":"ok"}')).not.toThrow();
+    expect(() => sink.write('info', { line: '{"msg":"ok"}', value: { msg: 'ok' } })).not.toThrow();
   });
 });

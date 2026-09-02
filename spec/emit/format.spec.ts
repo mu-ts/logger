@@ -55,22 +55,23 @@ describe('emit/format', () => {
   });
 
   describe('emitBootMarkerOnce', () => {
-    it('writes one boot line with fmt muts-v4', () => {
-      const writes: string[] = [];
-      emitBootMarkerOnce((line: string): void => {
-        writes.push(line);
+    it('writes one boot emit with fmt muts-v4', () => {
+      const writes: Array<{ line: string; value: unknown }> = [];
+      emitBootMarkerOnce((emit): void => {
+        writes.push(emit);
       });
-      emitBootMarkerOnce((line: string): void => {
-        writes.push(line);
+      emitBootMarkerOnce((emit): void => {
+        writes.push(emit);
       });
 
       expect(writes).toHaveLength(1);
-      const boot: Record<string, unknown> = JSON.parse(writes[0]) as Record<string, unknown>;
+      const boot: Record<string, unknown> = writes[0].value as Record<string, unknown>;
       expect(boot.fmt).toBe(MUTS_LOG_FORMAT);
       expect(boot.name).toBe(PACKAGE_NAME);
       expect(boot.msg).toBe(`${PACKAGE_NAME} ready`);
       expect(boot.version).toBe(PACKAGE_VERSION);
       expect(boot.level).toBe('info');
+      expect(JSON.stringify(writes[0].value)).toBe(writes[0].line);
     });
   });
 });

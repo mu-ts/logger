@@ -44,4 +44,14 @@ describe('emit/resolveSink', () => {
     resolveEmitSink();
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('falls back to ConsoleEmitSink when LOG_EMIT_ENGINE=pino under ALC JSON', () => {
+    vi.stubEnv('LOG_EMIT_ENGINE', 'pino');
+    vi.stubEnv('AWS_LAMBDA_LOG_FORMAT', 'JSON');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(resolveEmitSink()).toBeInstanceOf(ConsoleEmitSink);
+    expect(warnSpy).toHaveBeenCalledWith(
+      '@mu-ts/logger: LOG_EMIT_ENGINE=pino with AWS_LAMBDA_LOG_FORMAT=JSON falls back to console so ALC can nest message as an object.',
+    );
+  });
 });

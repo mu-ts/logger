@@ -3,10 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreditCardLoggerFilter, LoggerService } from '../../../src';
 import { ConsoleLogger } from '../../../src/console/ConsoleLogger';
 import { resetEmitStateForTests } from '../../../src/emit/format';
+import type { SerializedEmit } from '../../../src/emit/EmitSink';
 import { ConsoleEmitSink } from '../../../src/emit/sinks/ConsoleEmitSink';
 import * as loadPinoModule from '../../../src/emit/sinks/loadPino';
 import { PinoEmitSink } from '../../../src/emit/sinks/PinoEmitSink';
 import { MUTS_LOG_FORMAT } from '../../../src/packageMeta';
+
+function emitFromLine(line: string): SerializedEmit {
+  return { line, value: JSON.parse(line) as unknown };
+}
 
 describe('emit/sinks/PinoEmitSink', () => {
   afterEach(() => {
@@ -19,7 +24,7 @@ describe('emit/sinks/PinoEmitSink', () => {
   it('writes line plus newline to the destination', () => {
     const write = vi.fn();
     const sink = new PinoEmitSink({ write });
-    sink.write('info', '{"msg":"hello"}');
+    sink.write('info', emitFromLine('{"msg":"hello"}'));
     expect(write).toHaveBeenCalledWith('{"msg":"hello"}\n');
   });
 
@@ -32,8 +37,8 @@ describe('emit/sinks/PinoEmitSink', () => {
     const consoleLines: string[] = [];
     const pinoLines: string[] = [];
 
-    vi.spyOn(console, 'log').mockImplementation((line: string) => {
-      consoleLines.push(line);
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+      consoleLines.push(typeof line === 'string' ? line : JSON.stringify(line));
     });
 
     const consoleSink = new ConsoleEmitSink();

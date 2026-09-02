@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented here.
 
+## [4.0.0-beta.7] — 2026-09-02
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Changed
+
+- Under Lambda `AWS_LAMBDA_LOG_FORMAT=JSON`, the console sink passes one canonical object to `console.*` so ALC nests muts-v4 under `message` (not an escaped JSON string). Kill switch: `LOG_ALC_OBJECT=0`. `LOG_PRETTY` is a no-op on that path.
+- `serializeStatement` returns `{ line, value }`. Boot marker writes through the same sink path as application lines.
+- `MUTS.metrics()` emits EMF via `process.stdout.write` so `_aws` stays extractable under ALC JSON.
+- `LOG_EMIT_ENGINE=pino` with ALC JSON falls back to console with one warning (Pino cannot nest ALC `message`).
+- ADR 0001 amended: TEXT parity only; ALC object emit is console-only.
+
+### Docs
+
+- README: request timeline, three clocks, noise taxonomy, dual-shape Insights notes (`message.fmt` vs string `message`).
+
+### Install (canary)
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.7
+```
+
+Optional Pino peer (opt-in emit only; not used under ALC JSON):
+
+```bash
+npm install -E @mu-ts/logger@4.0.0-beta.7 pino@^9
+```
+
 ## [4.0.0-beta.6] — 2026-09-01
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.

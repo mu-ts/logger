@@ -23,7 +23,9 @@ export class EmfMetrics implements Metrics {
     });
 
     if (line !== undefined) {
-      console.log(line);
+      // stdout.write keeps _aws at the log-event root under ALC JSON.
+      // console.log would nest or escape the EMF payload and break extraction.
+      process.stdout.write(`${line}\n`);
     }
   }
 }

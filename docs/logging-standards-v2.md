@@ -158,7 +158,7 @@ Cost is how expensive each line is. Sparse INFO is not "delete INFO". A few outc
 6. **Retention.** Set explicit retention on every log group. A starting point is 30 to 90 days in production, shorter in integration. Do not leave retention as Never expire.
 7. **Payload caps.** Prefer ids and counts in `data`. Set `LOG_MAX_BYTES` so a sealed line that still overflows drops `data`, strips `err` and `errs` stacks, then shortens `msg`, then emits a minimal envelope that keeps `awsRequestId`, `correlationId`, `service`, and `environment` when bound. The cap is the UTF-8 size of the emitted string, including pretty output.
 8. **Sampled DEBUG.** Set `LOG_SAMPLE_RATE` in `[0, 1]`. Wrap the handler in `MUTS.run()` at entry. That rolls one sample per invocation and binds context on every line. Legacy `LoggerService.refreshSampling()` still works for unmigrated handlers. Elevation requires an explicit roll. `isDebugSampled()` does not roll on read. Sampling can elevate `debug()` when `LOG_LEVEL=info`. It does not elevate at `warn` or stricter. It never elevates `isTrace()`.
-9. **Lambda Advanced Logging Controls.** Application log-level filtering requires Lambda `LogFormat: JSON`. AWS does not double-encode logs that are already JSON. Production default is `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO` when you are not sampling. When `LOG_SAMPLE_RATE > 0`, ALC must allow DEBUG, typically `applicationLogLevel=DEBUG`. Otherwise Lambda drops sampled `console.debug` lines.
+9. **Lambda Advanced Logging Controls.** Application log-level filtering requires Lambda `LogFormat: JSON`. When `AWS_LAMBDA_LOG_FORMAT=JSON`, `@mu-ts/logger` passes one object to `console.*` so ALC nests muts-v4 under `message` (object). Stringify-then-`console.log` leaves an escaped string. Kill switch: `LOG_ALC_OBJECT=0`. Production default is `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO` when you are not sampling. When `LOG_SAMPLE_RATE > 0`, ALC must allow DEBUG, typically `applicationLogLevel=DEBUG`. Otherwise Lambda drops sampled `console.debug` lines. EMF goes through `process.stdout.write`, not `console.log`.
 
 ## Message text
 
@@ -318,7 +318,7 @@ A process on the modern format writes one boot line so Insights can detect it.
 {"fmt":"muts-v4","msg":"@mu-ts/logger ready","version":"4.0.0"}
 ```
 
-Query on `fmt = 'muts-v4'` to see which services emit the modern line.
+Under ALC JSON, that boot payload is nested under envelope `message` as an object. Query `message.fmt = 'muts-v4'` (or parse string `message` on older / TEXT lines). See the package README for request timeline, three clocks (`time` / `timestamp` / `at` / `@timestamp`), and dual-shape Insights notes.
 
 ## Related
 
@@ -330,6 +330,7 @@ Query on `fmt = 'muts-v4'` to see which services emit the modern line.
 
 | Version | Date | Summary |
 |---------|------|---------|
+| 2.2 | 2026-09-02 | ALC object emit under `AWS_LAMBDA_LOG_FORMAT=JSON`. Dual-shape Insights (`message.fmt`). EMF via stdout. |
 | 2.1 | 2026-09-01 | `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`. ALC filtering needs `LogFormat: JSON`. Sampling needs ALC DEBUG. `@inOut` / `@duration` deprecated. |
 | 2 | 2026-08-30 | Sparse INFO as a few outcome lines. Authvia signal map. Development as local. Codes. Unique retry lines. Context why. Confluence is a mirror. |
 | 1 | 2025-01-23 | Initial levels, production WARN, formatting and PCI notes. |

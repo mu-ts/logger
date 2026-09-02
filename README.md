@@ -109,11 +109,56 @@ When the window is sampled, `debug()` emits even if `LOG_LEVEL=info`. Sampling d
 
 Lambda application log-level filtering requires `LogFormat: JSON`. Text mode does not apply `applicationLogLevel`.
 
-This library writes a JSON string to `console`. AWS does not double-encode logs that are already JSON.
+When `AWS_LAMBDA_LOG_FORMAT=JSON` (set by Lambda LoggingConfig), the console sink passes **one object** to `console.*` so ALC nests muts-v4 under `message` as a JSON object, not an escaped string. Kill switch: `LOG_ALC_OBJECT=0` forces the string path. `LOG_PRETTY` is a no-op under ALC object emit (cap and emit stay compact).
+
+Unset `AWS_LAMBDA_LOG_FORMAT` (laptop, CI, Text mode): emit stays a compact JSON **string** so stdout remains parseable (not Node `util.inspect`).
 
 When you are not sampling, set production `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO`.
 
 When `LOG_SAMPLE_RATE > 0`, set ALC `applicationLogLevel=DEBUG`. Otherwise the platform drops sampled `console.debug` lines.
+
+### Request timeline in CloudWatch
+
+| Event | Role |
+|-------|------|
+| `platform.start` | Request start (`record.requestId`) |
+| Application muts-v4 lines | Middle (`awsRequestId` / `correlationId` on every line after `MUTS.run`) |
+| `platform.report` | Request end (same `requestId`, `durationMs`) |
+
+Sort mixed platform and app lines with Insights `@timestamp`. Filter one invocation:
+
+```sql
+fields @timestamp, @message
+| filter @message like /YOUR-AWS-REQUEST-ID/
+| sort @timestamp asc
+```
+
+Under ALC JSON after this release, query nested fields as `message.fmt`, `message.msg`, `message.data.*`. During rollout, support both string and object `message` (older versions and TEXT mode keep a string). Prefer dual-shape filters until the fleet is on `4.0.0-beta.7+`.
+
+### Three clocks
+
+| Field | Writer |
+|-------|--------|
+| `time` | Lambda platform telemetry |
+| `timestamp` | ALC application envelope |
+| `at` | muts-v4 body |
+| `@timestamp` | CloudWatch ingest (use this to sort) |
+
+Do not rename muts-v4 `at`. Do not expect every event to populate both `time` and `timestamp`.
+
+Envelope `level` comes from the console method (`trace`/`debug` → DEBUG, `fatal` → ERROR). Body `level` keeps the muts value (`trace`, `fatal`). Alarms that filter ALC envelope levels should account for that mapping.
+
+### Noise taxonomy (prefer sparse INFO)
+
+| Pattern | Prefer |
+|---------|--------|
+| Empty `-->` / `<--` entry/exit at INFO | One outcome line at the boundary |
+| Per-retry WARN | Metric each try; WARN at threshold; ERROR on give-up |
+| Health-check init/`-->`/`<--` at INFO | Metric or sample |
+| `/path-handle()-id: Xms` INFO | `platform.report` or EMF latency |
+| Duplicate ERROR up the stack | One ERROR at the owning boundary |
+
+Full policy: [Logging standards v2](docs/logging-standards-v2.md).
 
 ## Pass data
 
@@ -188,7 +233,7 @@ MUTS.run({ service: 'payments', environment: 'production', awsRequestId: context
 
 Optional env `METRICS_NAMESPACE` overrides the CloudWatch namespace (slashes allowed, e.g. `Authvia/Payments`). Default is the component name passed to `metrics()`.
 
-EMF lines go to stdout on `console.log`, separate from log JSON. Do not use INFO as a counter.
+EMF lines go to `process.stdout.write` (not `console.log`) so CloudWatch can extract `_aws` under ALC JSON. Do not use INFO as a counter.
 
 ## Read the output
 
@@ -214,9 +259,11 @@ npm install pino@^9
 LOG_EMIT_ENGINE=pino
 ```
 
-The library still builds and seals every line before the sink (`sealLogStatement`). The Pino sink writes the **already-serialized** JSON line via `pino.destination({ sync: true })`. It does not pass raw objects to `pino.info()` or use Pino `redact` / serializers. Output is byte-identical to the console path when configured correctly.
+The library still builds and seals every line before the sink (`sealLogStatement`). The Pino sink writes the **already-serialized** JSON line via `pino.destination({ sync: true })`. It does not pass raw objects to `pino.info()` or use Pino `redact` / serializers.
 
-If `LOG_EMIT_ENGINE=pino` but `pino` is not installed, emit falls back to console with one warning. See [ADR 0001](docs/adr/0001-emit-engine.md) for the full decision record.
+**TEXT / local parity:** console string emit and Pino line emit stay equivalent. **ALC JSON:** console emits a nested object under `message`; Pino cannot do that, so `LOG_EMIT_ENGINE=pino` with `AWS_LAMBDA_LOG_FORMAT=JSON` falls back to console with one warning. See [ADR 0001](docs/adr/0001-emit-engine.md).
+
+If `LOG_EMIT_ENGINE=pino` but `pino` is not installed, emit falls back to console with one warning.
 
 npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not write Insights queries that assume pretty multiline output on the 4.x line.
 

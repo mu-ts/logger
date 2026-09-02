@@ -1,3 +1,4 @@
+import type { SerializedEmit } from './EmitSink';
 import { emitBootMarkerOnce, stringifyLogLine } from './format';
 import { parseMaxBytes, serializeWithinMaxBytes } from './limits';
 import { applyAdornments, mergeRequestContext, sealLogStatement } from './pipeline';
@@ -91,17 +92,26 @@ export function buildStatement(
   return readableOutput(sealLogStatement(adorned, filters));
 }
 
+function toSerializedEmit(line: string): SerializedEmit {
+  return { line, value: JSON.parse(line) as unknown };
+}
+
 /**
  * Serialize a sealed statement for stdout (boot marker, LOG_MAX_BYTES, LOG_PRETTY).
+ * Returns both the capped line and the JSON-primitive value that produced it.
+ *
+ * @param writeBoot optional sink write for the boot marker; omit or no-op in unit tests
  */
 export function serializeStatement(
   statement: LoggerStatement,
-  writeBootMarker: (write?: (line: string) => void) => void = emitBootMarkerOnce,
-): string {
-  writeBootMarker();
-  const maxBytes: number | undefined = parseMaxBytes(process.env.LOG_MAX_BYTES);
-  if (maxBytes === undefined) {
-    return stringifyLogLine(statement);
+  writeBoot?: (emit: SerializedEmit) => void,
+): SerializedEmit {
+  if (writeBoot) {
+    emitBootMarkerOnce(writeBoot);
   }
-  return serializeWithinMaxBytes(statement, maxBytes, stringifyLogLine);
+  const maxBytes: number | undefined = parseMaxBytes(process.env.LOG_MAX_BYTES);
+  const line: string = maxBytes === undefined
+    ? stringifyLogLine(statement)
+    : serializeWithinMaxBytes(statement, maxBytes, stringifyLogLine);
+  return toSerializedEmit(line);
 }
