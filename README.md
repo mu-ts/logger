@@ -137,7 +137,7 @@ import { LoggerService } from '@mu-ts/logger';
 LoggerService.registerFilter(myCustomFilter);
 ```
 
-`CreditCardLoggerFilter` replaces values that look like card or bank numbers with `>>> REDACTED <<<`.
+`CreditCardLoggerFilter` replaces values that look like card or bank numbers with `>>> REDACTED <<<`. It does not value-scan `awsRequestId` or `correlationId` (ids-only context fields).
 
 `SensitiveNameLoggerFilter` redacts a value when the field name looks like `password`, `secret`, `token`, `cardNumber`, or another name on its denylist.
 

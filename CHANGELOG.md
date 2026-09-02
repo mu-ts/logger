@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
 
+### Fixed
+
+- False-positive PAN redaction on UUID-shaped `awsRequestId` and `correlationId`. Context id fields skip value-based card scanning; hyphenated and separated-digit PAN patterns are tightened so UUID substrings no longer match.
+
 ### Install (canary)
 
 ```bash

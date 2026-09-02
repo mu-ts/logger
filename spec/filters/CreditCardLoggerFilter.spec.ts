@@ -37,4 +37,17 @@ describe('CreditCardLoggerFilter', () => {
       'rejected >>> REDACTED <<< from issuer',
     );
   });
+
+  it('does not redact UUID-shaped request ids without a field name', () => {
+    const requestId: string = '6f7a439b-e384-47c3-a904-786545718961';
+    expect(filter.redact({ value: requestId })).toBe(requestId);
+  });
+
+  it.each(['awsRequestId', 'correlationId'])(
+    'skips value scanning for context field %s',
+    (fieldName: string) => {
+      const requestId: string = '6f7a439b-e384-47c3-a904-786545718961';
+      expect(filter.redact({ fieldName, value: requestId })).toBe(requestId);
+    },
+  );
 });

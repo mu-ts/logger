@@ -234,4 +234,22 @@ describe('emit/redact', () => {
     expect(output).toEqual(input);
     expect(output).not.toBe(input);
   });
+
+  it('preserves UUID-shaped awsRequestId and correlationId', () => {
+    const requestId: string = '6f7a439b-e384-47c3-a904-786545718961';
+    const output = redactDeep({
+      msg: 'application created',
+      awsRequestId: requestId,
+      correlationId: requestId,
+      data: { applicationId: '0d9a330c-aa10-4cc4-b175-ef0fa9d10040' },
+    }, filters) as {
+      awsRequestId: string;
+      correlationId: string;
+      data: { applicationId: string };
+    };
+
+    expect(output.awsRequestId).toBe(requestId);
+    expect(output.correlationId).toBe(requestId);
+    expect(output.data.applicationId).toBe('0d9a330c-aa10-4cc4-b175-ef0fa9d10040');
+  });
 });
