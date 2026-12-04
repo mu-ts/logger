@@ -12,7 +12,7 @@ function readableOutput(statement: LoggerStatement): LoggerStatement {
     fmt, clazz, name, func, msg, data, at, ...rest
   } = statement;
   return {
-    fmt, clazz, name, func, msg, data, ...rest, at,
+    clazz, name, func, msg, data, ...rest, at, fmt,
   };
 }
 

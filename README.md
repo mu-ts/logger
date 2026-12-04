@@ -15,7 +15,7 @@ Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is
 **4.x beta (this branch):** install an exact prerelease. Do not float on `@beta` alone in canaries:
 
 ```bash
-npm install -E @mu-ts/logger@4.0.0-beta.8
+npm install -E @mu-ts/logger@4.0.0-beta.9
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for breaking changes vs 3.2.3 and the promote checklist.
@@ -240,7 +240,7 @@ EMF lines go to `process.stdout.write` (not `console.log`) so CloudWatch can ext
 Default emit is one compact JSON object per line. Every line includes `"fmt": "muts-v4"`. The first emit also writes a boot line so Insights can detect modern format.
 
 ```json
-{"fmt":"muts-v4","name":"SettleService","func":"settle()","msg":"provider accepted","data":{"avid":"av_123","cardNumber":">>> REDACTED <<<"},"level":"info","at":"2026-08-30T16:00:00.000Z"}
+{"name":"SettleService","func":"settle()","msg":"provider accepted","data":{"avid":"av_123","cardNumber":">>> REDACTED <<<"},"level":"info","at":"2026-08-30T16:00:00.000Z","fmt":"muts-v4"}
 ```
 
 Set `LOG_PRETTY=1` (or `true` / `yes`) for indented JSON on your laptop. Do not use pretty print in production. CloudWatch stores each indented statement as several lines.

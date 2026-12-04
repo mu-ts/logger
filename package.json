@@ -1,6 +1,6 @@
 {
   "name": "@mu-ts/logger",
-  "version": "4.0.0-beta.8",
+  "version": "4.0.0-beta.9",
   "description": "Simple, lightweight and extendable logging.",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",

@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [4.0.0-beta.9] — 2026-12-03
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Changed
+
+- Emitted JSON key order puts the human fields first and the format stamp last: `clazz`, `name`, `func`, `msg`, `data`, other fields, `at`, `fmt`. Lines now start with the class or logger name instead of `"fmt":"muts-v4"`, so they are easier to scan in CloudWatch. The fields and values are unchanged. Anything that matched the `{"fmt":"muts-v4"` line prefix must match the `"fmt":"muts-v4"` key instead. The boot line and the `LOG_MAX_BYTES` truncation fallback keep their own order.
+
 ## [4.0.0-beta.8] — 2026-12-03
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.

@@ -35,6 +35,19 @@ describe('emit/statement', () => {
         },
       );
     });
+
+    it('serializes human fields first, then at, with fmt last', () => {
+      const statement = buildStatement(
+        'SettleService',
+        'info',
+        ['settle()', 'accepted', { avid: 'av_123' }],
+        { service: 'payments' },
+        undefined,
+      );
+      const keys: string[] = Object.keys(serializeStatement(statement).value as Record<string, unknown>);
+      expect(keys.slice(0, 4)).toEqual(['name', 'func', 'msg', 'data']);
+      expect(keys.slice(-2)).toEqual(['at', 'fmt']);
+    });
   });
 
   describe('serializeStatement', () => {
