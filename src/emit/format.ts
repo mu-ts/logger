@@ -1,6 +1,6 @@
+import { MUTS_LOG_FORMAT, PACKAGE_NAME, PACKAGE_VERSION } from '../packageMeta';
 import { shouldEmitAlcObject } from './alc';
 import type { SerializedEmit } from './EmitSink';
-import { MUTS_LOG_FORMAT, PACKAGE_NAME, PACKAGE_VERSION } from '../packageMeta';
 
 let bootWritten: boolean = false;
 

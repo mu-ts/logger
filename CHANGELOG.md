@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+Tooling and release process only. No runtime or API change.
+
+### Changed
+- Dev tooling moved to the shared floors: Vitest and `@vitest/coverage-v8` 5.1, ESLint 10.16, typescript-eslint 8.74, `@tsconfig/node24` 24.0.6. `npm audit` reports 0 findings.
+- Publishing uses npm trusted publishing (GitHub OIDC) with provenance. The `npm_token` secret is no longer read. The workflow now runs when a release is `published` (draft releases included), checks the release tag against `package.json`, lints, and runs `check-pack` (publint and Are The Types Wrong) after the build. CI runs `check-pack` on every push and pull request.
+- `package.json` declares `license: MIT` (replaces the deprecated `licenses` array). `clean` and `clean-all` remove only what the build and tests generate (`lib`, `coverage`, `*.tgz`, plus `node_modules` for `clean-all`).
+- `eslint-plugin-import-x` 4.18 reordered imports in four `src/emit` files. Order only.
+
 ## [4.0.0-beta.7] — 2026-09-02
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.

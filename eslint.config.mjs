@@ -86,7 +86,8 @@ export default tseslint.config(
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',
       'sonarjs/no-nested-functions': 'warn',
-      'sonarjs/no-empty-test-file': 'warn',
+      // sonarjs 4.2 flags every non-test src file; vitest already fails on an empty test file.
+      'sonarjs/no-empty-test-file': 'off',
       'sonarjs/no-commented-code': 'warn',
       'sonarjs/fixme-tag': 'warn',
       'sonarjs/no-dead-store': 'warn',

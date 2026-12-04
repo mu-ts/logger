@@ -1,5 +1,5 @@
-import { randomUnitFloat } from './randomUnit';
 import { getRequestContext } from '../context/requestContext';
+import { randomUnitFloat } from './randomUnit';
 
 export interface SamplingState {
   rate: number;

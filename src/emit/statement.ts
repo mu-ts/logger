@@ -1,11 +1,11 @@
-import type { SerializedEmit } from './EmitSink';
-import { emitBootMarkerOnce, stringifyLogLine } from './format';
-import { parseMaxBytes, serializeWithinMaxBytes } from './limits';
-import { applyAdornments, mergeRequestContext, sealLogStatement } from './pipeline';
 import type { LoggerFilter } from '../interfaces/LoggerFilter';
 import type { LoggerStatement } from '../interfaces/LoggerStatement';
 import type { LogLevelString } from '../interfaces/LogLevelString';
 import { MUTS_LOG_FORMAT } from '../packageMeta';
+import type { SerializedEmit } from './EmitSink';
+import { emitBootMarkerOnce, stringifyLogLine } from './format';
+import { parseMaxBytes, serializeWithinMaxBytes } from './limits';
+import { applyAdornments, mergeRequestContext, sealLogStatement } from './pipeline';
 
 function readableOutput(statement: LoggerStatement): LoggerStatement {
   const {

@@ -15,8 +15,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "clean": "rm -rf .build .nyc_output .serverless coverage lib",
-    "clean-all": "rm -rf .build .nyc_output .serverless coverage lib node_modules",
+    "clean": "rm -rf lib coverage *.tgz",
+    "clean-all": "rm -rf lib coverage *.tgz node_modules",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint --quiet .",
@@ -24,6 +24,7 @@
     "lint-fix": "eslint --fix --quiet .",
     "dev-verify": "npm run lint-fix && npm run build",
     "dev-total-verify": "npm run dev-verify && npm run test",
+    "check-pack": "publint && attw --pack .",
     "prepublishOnly": "npm run clean && npm run build && npm test",
     "publish-beta": "npm run prepublishOnly && npm publish --tag beta",
     "pack:smoke": "npm run prepublishOnly && npm pack --dry-run"
@@ -47,12 +48,7 @@
     "Lambda",
     "lamlog"
   ],
-  "licenses": [
-    {
-      "type": "MIT",
-      "url": "http://github.com/jeremyosborne/packagejsonexample/blob/master/LICENSE.txt"
-    }
-  ],
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/mu-ts/logger/issues"
   },
@@ -65,19 +61,21 @@
     }
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^5.10.0",
-    "@tsconfig/node24": "^24.0.5",
-    "@types/node": "^24.13.3",
-    "@vitest/coverage-v8": "^4.1.10",
-    "eslint": "^10.6.0",
+    "@tsconfig/node24": "^24.0.6",
+    "@types/node": "^24.19.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
     "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-import-x": "^4.17.1",
-    "eslint-plugin-security": "^4.0.1",
-    "eslint-plugin-sonarjs": "^4.1.0",
+    "eslint-plugin-import-x": "^4.18.1",
+    "eslint-plugin-security": "^4.2.1",
+    "eslint-plugin-sonarjs": "^4.2.3",
     "pino": "^9.0.0",
+    "publint": "^0.3.25",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.63.0",
-    "vitest": "^4.1.10"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,7 +1,7 @@
-import { redactDeep } from './redact';
 import { getRequestContext, REQUEST_CONTEXT_FIELD_KEYS } from '../context/requestContext';
 import type { LoggerFilter } from '../interfaces/LoggerFilter';
 import type { LoggerStatement } from '../interfaces/LoggerStatement';
+import { redactDeep } from './redact';
 
 function copyContextFields(source: LoggerStatement, target: LoggerStatement): LoggerStatement {
   for (const key of REQUEST_CONTEXT_FIELD_KEYS) {
