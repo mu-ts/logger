@@ -71,6 +71,7 @@ describe('emit/format', () => {
       expect(boot.msg).toBe(`${PACKAGE_NAME} ready`);
       expect(boot.version).toBe(PACKAGE_VERSION);
       expect(boot.level).toBe('info');
+      expect(Object.keys(boot).at(-1)).toBe('fmt');
       expect(JSON.stringify(writes[0].value)).toBe(writes[0].line);
     });
   });

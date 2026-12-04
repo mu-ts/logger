@@ -108,12 +108,12 @@ function appendContextFields(statement: LoggerStatement, envelope: CapRecord): C
 
 function minimalEnvelope(statement: LoggerStatement): CapRecord {
   return appendContextFields(statement, {
-    fmt: statement.fmt,
     name: statement.name,
     level: statement.level,
     msg: '[truncated]',
     _truncated: true,
     at: statement.at,
+    fmt: statement.fmt,
   });
 }
 

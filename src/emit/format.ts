@@ -37,12 +37,12 @@ export function stringifyLogLine(statement: unknown): string {
  */
 export function buildBootMarkerEmit(): SerializedEmit {
   const value: Record<string, unknown> = {
-    fmt: MUTS_LOG_FORMAT,
     name: PACKAGE_NAME,
     msg: `${PACKAGE_NAME} ready`,
     version: PACKAGE_VERSION,
     level: 'info',
     at: new Date().toISOString(),
+    fmt: MUTS_LOG_FORMAT,
   };
   return { line: stringifyLogLine(value), value };
 }
