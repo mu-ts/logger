@@ -245,26 +245,6 @@ Default emit is one compact JSON object per line. Every line includes `"fmt": "m
 
 Set `LOG_PRETTY=1` (or `true` / `yes`) for indented JSON on your laptop. Do not use pretty print in production. CloudWatch stores each indented statement as several lines.
 
-### Optional Pino emit engine
-
-Default emit is **console** (zero required runtime dependencies). That is the recommended default on Lambda.
-
-To opt in, install the optional peer and set `LOG_EMIT_ENGINE=pino`:
-
-```bash
-npm install pino@^9
-```
-
-```bash
-LOG_EMIT_ENGINE=pino
-```
-
-The library still builds and seals every line before the sink (`sealLogStatement`). The Pino sink writes the **already-serialized** JSON line via `pino.destination({ sync: true })`. It does not pass raw objects to `pino.info()` or use Pino `redact` / serializers.
-
-**TEXT / local parity:** console string emit and Pino line emit stay equivalent. **ALC JSON:** console emits a nested object under `message`; Pino cannot do that, so `LOG_EMIT_ENGINE=pino` with `AWS_LAMBDA_LOG_FORMAT=JSON` falls back to console with one warning. See [ADR 0001](docs/adr/0001-emit-engine.md).
-
-If `LOG_EMIT_ENGINE=pino` but `pino` is not installed, emit falls back to console with one warning.
-
 npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not write Insights queries that assume pretty multiline output on the 4.x line.
 
 ## Skip decorators in integration
@@ -288,4 +268,4 @@ Entry and exit logging from `@inOut` defaults to `debug` and writes metadata onl
 
 - [Logging standards v2](docs/logging-standards-v2.md) is the org policy for levels, correlation, and what not to log.
 - [Logger modernization plan](docs/modernization-plan.md) is the leadership plan for the 4.0 internals.
-- [ADR 0001 emit engine](docs/adr/0001-emit-engine.md) records the optional Pino peer decision.
+- [ADR 0001 emit engine](docs/adr/0001-emit-engine.md) records the console-only emit decision and why the Pino sink was removed.

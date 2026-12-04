@@ -1,93 +1,71 @@
-# ADR 0001: Emit engine (console default, optional Pino peer)
+# ADR 0001: Emit engine (console only, pluggable sink)
 
-**Status:** Accepted (amended 4.0.0-beta.7)
-**Date:** 2026-09-01 (amendment 2026-09-02)
+**Status:** Accepted. Amended: the optional Pino peer shipped in 4.0.0-beta.5 through beta.7 and was removed after that.
+**Date:** 2026-09-01 (ALC amendment 2026-09-02, Pino removal 2026-12-03)
 **Related:** [Modernization plan](../modernization-plan.md), [Logging standards v2](../logging-standards-v2.md)
 
 ## Context
 
-`@mu-ts/logger` 4.x owns the full emit pipeline: varargs → `LoggerStatement`, ALS context, adornments, sealed redaction, `LOG_MAX_BYTES`, compact `muts-v4` JSON, boot marker, and stdout write. Phase 6 must decide whether to adopt [Pino](https://getpino.io/#/) as an optional peer without splitting PCI surfaces or breaking fleet output shape.
+`@mu-ts/logger` 4.x owns the full emit pipeline: varargs to `LoggerStatement`, ALS context, adornments, sealed redaction, `LOG_MAX_BYTES`, compact `muts-v4` JSON, boot marker, and stdout write.
 
-Under Lambda Advanced Logging Controls (`LogFormat: JSON`), passing a JSON **string** to `console.*` leaves `message` as an escaped string. Passing **one object** nests muts-v4 under `message`. That requirement conflicts with a strict “sinks only ever see a string” rule for the console path.
+Under Lambda Advanced Logging Controls (`LogFormat: JSON`), passing a JSON **string** to `console.*` leaves `message` as an escaped string. Passing **one object** nests muts-v4 under `message`. That requirement means the console path cannot be a pure string sink.
 
 Alternatives considered:
 
 | Option | Summary |
 |--------|---------|
-| **Custom console (default)** | Zero required runtime deps; `console.*` after our serializer |
-| **Pino optional peer** | Line-sink via `pino.destination({ sync: true })` only |
-| **Powertools Logger** | AWS-coupled; does not replace multi-signal facade |
-| **Pino as foundation** | `pino()` logger with hooks/formatters replacing our pipeline |
-| **pino-pretty** | Dev human formatting; schema mismatch with `muts-v4` |
+| **Custom console (chosen)** | Zero runtime dependencies; `console.*` after our serializer |
+| **Pino optional peer (shipped in beta, removed)** | Line sink via `pino.destination({ sync: true })` only |
+| **Powertools Logger** | AWS-coupled; does not replace the multi-signal facade |
+| **Pino as foundation** | `pino()` logger with hooks and formatters replacing our pipeline |
+| **pino-pretty** | Dev formatting; schema mismatch with `muts-v4` |
 
 ## Decision
 
-1. **Default emit engine stays console.** `LOG_EMIT_ENGINE=console` (or unset). Recommended for Lambda.
-2. **Optional Pino peer** via `LOG_EMIT_ENGINE=pino` when `pino` is installed. Falls back to console with one warning if peer is absent.
-3. **One logger, pluggable sink.** `ConsoleLogger` injects `EmitSink` (`ConsoleEmitSink` | `PinoEmitSink`). No `PinoLogger` class.
-4. **PCI: one sealed surface.** `sealLogStatement` runs before any sink. Sinks receive a `SerializedEmit` (`line` + JSON-primitive `value`), never raw caller params.
-5. **ALC object emit (console only).** When `AWS_LAMBDA_LOG_FORMAT=JSON` and `LOG_ALC_OBJECT` is not `0`, `ConsoleEmitSink` passes `value` as the single `console.*` argument so ALC nests `message` as an object. TEXT / local / kill-switch paths write `line`. Boot uses the same sink write path.
-6. **Parity scope.** Byte-equivalent console vs Pino output applies to **TEXT / string emit** only. Under ALC JSON, Pino cannot nest `message`; resolve falls back to console with one warning.
-7. **EMF.** `MUTS.metrics()` writes via `process.stdout.write`, not `console.log`, so `_aws` stays at the log-event root under ALC JSON.
-8. **Explicit opt-in only.** No auto-detect of `pino` in `node_modules`. `LoggerService.setLoggerFactory()` overrides env for tests and DI.
-9. **Reject Powertools** as 4.0 emit engine. EMF metrics remain custom.
+1. **Console is the only emit engine.** The library has no runtime dependencies and no peer dependencies.
+2. **One logger, pluggable sink.** `ConsoleLogger` takes an `EmitSink`. `ConsoleEmitSink` is the default. Tests and DI can inject another sink.
+3. **PCI: one sealed surface.** `sealLogStatement` runs before any sink. Sinks receive a `SerializedEmit` (`line` plus JSON-primitive `value`), never raw caller params.
+4. **ALC object emit.** When `AWS_LAMBDA_LOG_FORMAT=JSON` and `LOG_ALC_OBJECT` is not `0`, `ConsoleEmitSink` passes `value` as the single `console.*` argument so ALC nests `message` as an object. TEXT, local, and kill-switch paths write `line`. Boot uses the same sink write path.
+5. **EMF.** `MUTS.metrics()` writes via `process.stdout.write`, not `console.log`, so `_aws` stays at the log-event root under ALC JSON.
+6. **Reject Powertools** as the 4.0 emit engine. EMF metrics stay custom.
 
-### What 4.0 uses from Pino
+### Why the Pino sink was removed
 
-Only `pino.destination({ sync: true, dest: 1 })` (sonic-boom sync write to stdout). We do **not** create a `pino()` instance or call `pino.info(obj)`.
+The sink called one function, `pino.destination({ sync: true, dest: 1 })`, and wrote lines the library had already built. It never created a `pino()` logger and never used Pino redaction or serializers.
 
-### Pino features: adopt / defer / reject
-
-| Pino capability | Verdict |
-|-----------------|---------|
-| `pino.destination` sync | **Adopt** (optional sink only) |
-| Async logging (`sync: false`) | **Reject on Lambda** — Pino docs recommend `sync: true`; frozen containers lose buffers |
-| `pino.transport` (worker threads) | **Defer 4.1+** for non-Lambda services |
-| `redact`, `serializers`, `formatters` | **Reject** — second PCI surface; drifts `muts-v4` shape |
-| `child()`, `mixin`, bindings | **Reject** — we own `named()`, ALS, adornments |
-| `pino-pretty` | **Reject** — `LOG_PRETTY` indented JSON preserves prod fidelity |
-| Web framework bindings | **Out of scope** |
+- **No Lambda use.** Under ALC JSON, the fleet's Lambda mode, the resolver fell back to console, so Pino only ran outside Lambda.
+- **Slower than the default.** Measured on Node 24 writing 300k lines into a pipe: `process.stdout.write` 0.66 µs/line, `console.log` 1.08, `fs.writeSync` 1.00, `pino.destination` 1.41. Lambda patches `console`, so treat these as relative, not absolute.
+- **Invisible to esbuild.** The loader used `createRequire(__filename)('pino')`. An esbuild bundle without `node_modules` next to it did not find the peer and fell back to console with a warning.
+- **Peer range blocked current Pino.** The range was `^9.0.0` while Pino was at 10.4. With Pino 10 installed, `npm install` failed with `ERESOLVE`, and Pino 10 was never tested here.
 
 ### Rejected alternatives
 
-- **Structured passthrough via Pino** (`pino.info(sealedObject)`) — output drift vs console path on TEXT; ALC nesting stays console-only
-- **Auto-detect peer** — surprise behavior when unrelated dep adds `pino`
-- **Duplicate `PinoLogger` class** — DRY violation; sink composition wins
-- **Pino `redact` as defense in depth** — two rule sets (`[Redacted]` vs `>>> REDACTED <<<`, no Luhn)
-- **Passing pre-stringify `LoggerStatement` (with `Date` fields) to console** — unstable `at` / truncation shape
+- **Structured passthrough via Pino** (`pino.info(sealedObject)`): output drift against the console path on TEXT, and ALC nesting stays console-only.
+- **Pino `redact` as defense in depth:** two rule sets (`[Redacted]` against `>>> REDACTED <<<`, no Luhn).
+- **Auto-detect optional engines:** surprise behavior when an unrelated dependency adds a package.
+- **Passing a pre-stringify `LoggerStatement` (with `Date` fields) to console:** unstable `at` and truncation shape.
 
-### pino-pretty
+### Pretty print
 
-`LOG_PRETTY` emits indented JSON for TEXT / local. Under ALC object emit, pretty is a no-op so `LOG_MAX_BYTES` measures compact bytes.
+`LOG_PRETTY` emits indented JSON for TEXT and local use. Under ALC object emit, pretty is a no-op so `LOG_MAX_BYTES` measures compact bytes.
 
 ## Consequences
 
 ### Positive
 
-- Zero required runtime deps when peer is absent
-- Readable ALC `message` object under Lambda JSON log format
-- `EmitSink` enables future sinks without new logger classes
-- EMF extraction survives ALC JSON
+- Zero runtime and peer dependencies.
+- Readable ALC `message` object under Lambda JSON log format.
+- `EmitSink` allows a future sink without new logger classes.
+- EMF extraction survives ALC JSON.
 
-### Negative / risks
+### Negative and risks
 
-- Console ALC vs TEXT vs Pino are three shapes; Insights must dual-query during rollout
-- Line-sink Pino adds little throughput win on Lambda with `sync: true` and sparse INFO
-- Peer install adds bundle weight; soak must justify opt-in
-- Fleet should **not** migrate to `LOG_EMIT_ENGINE=pino` on ALC JSON Lambdas (falls back to console)
-
-### Graduated roadmap
-
-| Phase | Pino surface |
-|-------|--------------|
-| **4.0 beta.5** | Line-sink scaffold; cold-start measurement in canary |
-| **4.0 beta.7** | ALC object emit (console); EMF via stdout; Pino+ALC falls back to console |
-| **4.1 (candidate)** | `pino.transport` for non-Lambda (OTel, Elasticsearch) |
-| **Never** | Pino redact, Pino child hierarchy, auto-detect peer |
+- Console ALC and TEXT are two shapes. Insights must dual-query during rollout.
+- Anyone who set `LOG_EMIT_ENGINE=pino` on a beta now gets console emit with no warning. The variable is ignored.
+- Writing straight to stdout is faster than `console.log` in the benchmark above. Change the default only after measuring in Lambda.
 
 ### Cold-start measurement (canary procedure)
 
-1. Pin `@mu-ts/logger@4.0.0-beta.7` on one payment-path Lambda
-2. Run A/B: default console vs `LOG_EMIT_ENGINE=pino` with `pino` installed (expect console fallback when ALC JSON is on)
-3. Compare Init Duration and billed duration over 24–48h of authorize/settle traffic
-4. Record result in this ADR or modernization plan before fleet guidance changes
+1. Pin `@mu-ts/logger@4.0.0-beta.N` on one payment-path Lambda.
+2. Compare Init Duration and billed duration against `3.2.3` over 24 to 48 hours of authorize and settle traffic.
+3. Record the result in this ADR or the modernization plan before fleet guidance changes.

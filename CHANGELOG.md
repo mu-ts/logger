@@ -4,7 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-Tooling and release process only. No runtime or API change.
+Tooling and release process, plus one runtime change: the optional Pino sink is removed.
+
+### Removed
+
+- Optional `pino` peer dependency, `PinoEmitSink`, and `LOG_EMIT_ENGINE`. The sink never ran under Lambda JSON logging, was slower than `console.log` in a local benchmark, was invisible to esbuild bundles, and its `^9.0.0` peer range failed `npm install` on projects using Pino 10. The library now has no runtime or peer dependencies. `LOG_EMIT_ENGINE` is ignored, so anyone who set it to `pino` on a beta gets console emit with no warning. `EmitSink` and `ConsoleEmitSink` stay. See ADR 0001.
 
 ### Changed
 - Dev tooling moved to the shared floors: Vitest and `@vitest/coverage-v8` 5.1, ESLint 10.16, typescript-eslint 8.74, `@tsconfig/node24` 24.0.6. `npm audit` reports 0 findings.

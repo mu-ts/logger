@@ -3,8 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoggerService, MUTS } from '../../src';
 import { isAlcJsonMode, shouldEmitAlcObject } from '../../src/emit/alc';
 import { resetEmitStateForTests, stringifyLogLine } from '../../src/emit/format';
-import { resetResolveSinkForTests, resolveEmitSink } from '../../src/emit/resolveSink';
-import { ConsoleEmitSink } from '../../src/emit/sinks/ConsoleEmitSink';
 import { MUTS_LOG_FORMAT } from '../../src/packageMeta';
 
 function asRecord(arg: unknown): Record<string, unknown> {
@@ -31,14 +29,12 @@ function simulatedAlcEnvelope(arg: unknown): {
 describe('emit/alc', () => {
   beforeEach(() => {
     resetEmitStateForTests();
-    resetResolveSinkForTests();
     LoggerService.resetFiltersForTests();
     vi.unstubAllEnvs();
   });
 
   afterEach(() => {
     resetEmitStateForTests();
-    resetResolveSinkForTests();
     LoggerService.resetFiltersForTests();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -154,15 +150,5 @@ describe('emit/alc', () => {
     const envelope = simulatedAlcEnvelope(logArg);
     expect(typeof envelope.message).toBe('object');
     expect(asRecord(envelope.message).fmt).toBe(MUTS_LOG_FORMAT);
-  });
-
-  it('falls back to console when pino is selected under ALC JSON', () => {
-    vi.stubEnv('LOG_EMIT_ENGINE', 'pino');
-    vi.stubEnv('AWS_LAMBDA_LOG_FORMAT', 'JSON');
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(resolveEmitSink()).toBeInstanceOf(ConsoleEmitSink);
-    expect(warnSpy).toHaveBeenCalledWith(
-      '@mu-ts/logger: LOG_EMIT_ENGINE=pino with AWS_LAMBDA_LOG_FORMAT=JSON falls back to console so ALC can nest message as an object.',
-    );
   });
 });

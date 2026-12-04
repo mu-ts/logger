@@ -2,7 +2,7 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Integration line is `v4-beta` (`4.0.0-beta.5`). Phase 6 scaffold (ADR + optional Pino peer) is on the tip. Next: soak, then `4.0.0` promote. `master` stays on 3.2.x until promote.
+**Status:** Integration line is `v4-beta` (`4.0.0-beta.7`). The optional Pino peer from beta.5 to beta.7 was removed. Next: soak, then `4.0.0` promote. `master` stays on 3.2.x until promote.
 **Package:** `@mu-ts/logger` `4.0.0-beta.5` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
 **Related:** [Logging standards v2](./logging-standards-v2.md), [ADR 0001 emit engine](./adr/0001-emit-engine.md)
 
@@ -49,9 +49,9 @@ Use the right signal. Do not put rates and compliance history in logs.
 
 Human policy for levels and sparsity lives in [logging-standards-v2.md](./logging-standards-v2.md).
 
-## Optional peer, zero required deps
+## Zero dependencies
 
-Pino, or another emit engine, is an optional peer. If that peer is absent, the library has zero required runtime dependencies and still emits.
+The library has no runtime or peer dependencies. Console is the only emit engine. `EmitSink` stays so tests and DI can inject another sink.
 
 The library does not import tsyringe. Construction is DI-agnostic. You construct `MUTS` in your own container. The README shows that consumer factory pattern.
 
@@ -78,7 +78,7 @@ Each phase ends in a check. npm `beta` is for pinned canaries. `latest` waits fo
 5. **Phase 3.6.** **Done.** Deprecate `@inOut` / `@duration`; `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`; ALC JSON guidance. Pin `4.0.0-beta.2`.
 6. **Phase 4.** **Done.** AsyncLocalStorage context via `MUTS.run()`; request-level DEBUG sampling; context on every line. Pin `4.0.0-beta.3`.
 7. **Phase 5.** **Done.** `MUTS.logger` / `MUTS.metrics` (EMF). Keep `LoggerService.named()` as alias. Pin `4.0.0-beta.4`.
-8. **Phase 6.** **Scaffold done.** ADR + optional Pino peer (`LOG_EMIT_ENGINE`, `EmitSink`). Pin `4.0.0-beta.5`. Soak + promote `4.0.0` to `latest` remains.
+8. **Phase 6.** **Scaffold done.** ADR + `EmitSink`. The optional Pino peer shipped in beta.5 to beta.7 and was removed. Soak + promote `4.0.0` to `latest` remains.
 
 Canary a payment-path Lambda on an exact `4.0.0-beta.N` pin after Phase 3.5. Match `@authvia-v3/dynamodb-utils` beta tagging.
 
@@ -88,13 +88,13 @@ Compact JSON breaks Insights queries and metric filters that assume pretty multi
 
 Whole-tree redaction drops fields that used to leak through `msg` and `err`. Specs cover those paths. The changelog names the denylist.
 
-A required Pino dependency would add weight to every Lambda. The optional peer avoids that. Measure cold start when the peer is present.
+Measure cold start on a canary before promote. See ADR 0001.
 
 ## Ask of leadership
 
 1. Multi-signal facade in this package, plus greener 4.x breaks.
 2. Node 24 primary and a 22.13+ floor.
-3. Optional peer emit engine, and zero required runtime deps when the peer is absent.
+3. Console as the only emit engine, with zero runtime and peer dependencies.
 4. Metrics ship thin. Traces are a contract. Audit types wait for 4.1.
 5. Prereleases under npm dist-tag `beta` only. Pin exact versions in canaries. Promote `4.0.0` to `master` / `latest` after soak. Never publish a prerelease as `latest`.
 

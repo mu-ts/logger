@@ -1,5 +1,5 @@
 import type { EmitSink } from '../emit/EmitSink';
-import { resolveEmitSink } from '../emit/resolveSink';
+import { ConsoleEmitSink } from '../emit/sinks/ConsoleEmitSink';
 import { buildStatement, serializeStatement } from '../emit/statement';
 import type { Logger } from '../interfaces/Logger';
 import type { LoggerConfig } from '../interfaces/LoggerConfig';
@@ -27,7 +27,7 @@ export class ConsoleLogger implements Logger {
     this.name = name;
     this.level = level;
     this.adornments = adornments;
-    this.sink = sink ?? resolveEmitSink();
+    this.sink = sink ?? new ConsoleEmitSink();
   }
 
   /**

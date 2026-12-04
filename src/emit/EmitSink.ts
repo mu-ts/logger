@@ -11,7 +11,7 @@ export interface SerializedEmit {
 
 /**
  * Writes a sealed, size-capped log after sealLogStatement and serializeStatement.
- * Console may pass `value` under ALC JSON; Pino always writes `line`.
+ * Console may pass `value` under ALC JSON, otherwise it writes `line`.
  */
 export interface EmitSink {
   write(level: LogLevelString, emit: SerializedEmit): void;
