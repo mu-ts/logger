@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
@@ -17,14 +17,15 @@ export default defineConfig({
     reporters: ['default', ['junit', { outputFile: './coverage/junit.xml' }]],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html', 'cobertura', 'json'],
+      reporter: [['text', { skipEmpty: true }], 'cobertura', 'json'],
       reportsDirectory: './coverage',
       include: ['src/**/*.ts'],
+      exclude: ['spec/**', 'src/**/*.d.ts', 'src/**/index.ts'],
       thresholds: {
-        'lines': 97,
-        'branches': 82,
+        'lines': 98,
+        'branches': 93,
         'functions': 100,
-        'statements': 94,
+        'statements': 98,
         'src/emit/emf.ts': {
           branches: 78,
           lines: 96,
@@ -32,12 +33,12 @@ export default defineConfig({
           functions: 100,
         },
         'src/metrics/EmfMetrics.ts': {
-          branches: 60,
-          lines: 85,
-          statements: 85,
+          branches: 80,
+          lines: 100,
+          statements: 100,
           functions: 100,
         },
       },
     },
   },
-});
+})

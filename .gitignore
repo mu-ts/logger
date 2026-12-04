@@ -58,3 +58,8 @@ typings/
 
 # next.js build output
 .next
+
+# Vitest artifact root (attachments, blob reports, default reporter output)
+.vitest/
+
+.idea/

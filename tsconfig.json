@@ -12,6 +12,6 @@
     "removeComments": true,
     "strictPropertyInitialization": false
   },
-  "include": ["./src/**/*.ts", "vitest.config.ts"],
+  "include": ["./src/**/*.ts", "vitest.config.mts"],
   "exclude": ["./spec/**/*", "./node_modules/**/*"]
 }
