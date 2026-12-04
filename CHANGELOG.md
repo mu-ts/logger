@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [4.0.0-beta.11] — 2026-12-04
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Changed
+
+- Node engines: `^22.13.0 || ^24.0.0 || >=26`. Node 26 is supported. Node 25 is no longer allowed. Node 24 stays primary and Node 22.13+ stays the floor.
+- CI tests on Node 22, 24, and 26.
+
+### Docs
+
+- README and modernization plan quote the new engines range.
+
 ## [4.0.0-beta.10] — 2026-12-04
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.

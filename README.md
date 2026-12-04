@@ -8,7 +8,7 @@ This page is the how-to for the package API. Level policy, what to log, and PCI 
 
 ## Install the package
 
-Requires Node `^22.13.0 || >=24`. Node 24 is the primary runtime. Node 22.13+ is the floor. Node 20 is not supported.
+Requires Node `^22.13.0 || ^24.0.0 || >=26`. Node 24 is the primary runtime. Node 22.13+ is the floor. Node 26 is supported. Node 20 and Node 25 are not supported.
 
 **Stable (`latest`):** still `3.2.3` until 4.0.0 promotes.
 
