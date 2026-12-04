@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [4.0.0-beta.8] — 2026-12-03
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
 Tooling and release process, plus one runtime change: the optional Pino sink is removed.
 
 ### Removed
