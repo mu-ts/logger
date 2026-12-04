@@ -74,5 +74,27 @@ describe('emit/format', () => {
       expect(Object.keys(boot).at(-1)).toBe('fmt');
       expect(JSON.stringify(writes[0].value)).toBe(writes[0].line);
     });
+
+    it.each(['0', 'false', 'no', 'FALSE', 'No'])('skips write when LOG_BOOT=%s', (value: string) => {
+      vi.stubEnv('LOG_BOOT', value);
+      const writes: Array<{ line: string; value: unknown }> = [];
+      emitBootMarkerOnce((emit): void => {
+        writes.push(emit);
+      });
+      expect(writes).toHaveLength(0);
+    });
+
+    it('still writes only once after a suppressed boot', () => {
+      vi.stubEnv('LOG_BOOT', '0');
+      const writes: Array<{ line: string; value: unknown }> = [];
+      emitBootMarkerOnce((emit): void => {
+        writes.push(emit);
+      });
+      vi.stubEnv('LOG_BOOT', '1');
+      emitBootMarkerOnce((emit): void => {
+        writes.push(emit);
+      });
+      expect(writes).toHaveLength(0);
+    });
   });
 });

@@ -16,4 +16,5 @@ export interface LoggerStatement {
   correlationId?: string;
   service?: string;
   environment?: string;
+  traceId?: string;
 }

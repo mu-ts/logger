@@ -91,6 +91,7 @@ describe('emit/pipeline', () => {
       expect(RESERVED_ADORNMENT_KEYS.has('_truncated')).toBe(true);
       expect(RESERVED_ADORNMENT_KEYS.has('awsRequestId')).toBe(true);
       expect(RESERVED_ADORNMENT_KEYS.has('correlationId')).toBe(true);
+      expect(RESERVED_ADORNMENT_KEYS.has('traceId')).toBe(true);
     });
   });
 

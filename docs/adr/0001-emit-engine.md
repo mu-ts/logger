@@ -1,7 +1,7 @@
 # ADR 0001: Emit engine (console only, pluggable sink)
 
-**Status:** Accepted. Amended: the optional Pino peer shipped in 4.0.0-beta.5 through beta.7 and was removed after that.
-**Date:** 2026-09-01 (ALC amendment 2026-09-02, Pino removal 2026-12-03)
+**Status:** Accepted. Amended: the optional Pino peer shipped in 4.0.0-beta.5 through beta.7 and was removed after that. Boot marker may be suppressed with `LOG_BOOT=0` (beta.10).
+**Date:** 2026-09-01 (ALC amendment 2026-09-02, Pino removal 2026-12-03, LOG_BOOT 2026-12-04)
 **Related:** [Modernization plan](../modernization-plan.md), [Logging standards v2](../logging-standards-v2.md)
 
 ## Context
@@ -25,7 +25,7 @@ Alternatives considered:
 1. **Console is the only emit engine.** The library has no runtime dependencies and no peer dependencies.
 2. **One logger, pluggable sink.** `ConsoleLogger` takes an `EmitSink`. `ConsoleEmitSink` is the default. Tests and DI can inject another sink.
 3. **PCI: one sealed surface.** `sealLogStatement` runs before any sink. Sinks receive a `SerializedEmit` (`line` plus JSON-primitive `value`), never raw caller params.
-4. **ALC object emit.** When `AWS_LAMBDA_LOG_FORMAT=JSON` and `LOG_ALC_OBJECT` is not `0`, `ConsoleEmitSink` passes `value` as the single `console.*` argument so ALC nests `message` as an object. TEXT, local, and kill-switch paths write `line`. Boot uses the same sink write path.
+4. **ALC object emit.** When `AWS_LAMBDA_LOG_FORMAT=JSON` and `LOG_ALC_OBJECT` is not `0`, `ConsoleEmitSink` passes `value` as the single `console.*` argument so ALC nests `message` as an object. TEXT, local, and kill-switch paths write `line`. Boot uses the same sink write path unless `LOG_BOOT` is `0` / `false` / `no`.
 5. **EMF.** `MUTS.metrics()` writes via `process.stdout.write`, not `console.log`, so `_aws` stays at the log-event root under ALC JSON.
 6. **Reject Powertools** as the 4.0 emit engine. EMF metrics stay custom.
 

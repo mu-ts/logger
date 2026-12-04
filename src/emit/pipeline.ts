@@ -29,6 +29,7 @@ export const RESERVED_ADORNMENT_KEYS: ReadonlySet<string> = new Set([
   'correlationId',
   'service',
   'environment',
+  'traceId',
 ]);
 
 /**

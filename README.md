@@ -52,8 +52,10 @@ this.logger.error('settle()', 'capture failed', error, { avid, provider });
 
 Wrap each Lambda handler (or HTTP request) in `MUTS.run()`. Context fields appear on every log line. One DEBUG sample rolls per invocation.
 
+Optional context fields: `awsRequestId`, `correlationId`, `service`, `environment`, `traceId`.
+
 ```ts
-import { LoggerService, MUTS } from '@mu-ts/logger';
+import { MUTS } from '@mu-ts/logger';
 import type { Context } from 'aws-lambda';
 
 export async function handler(event: unknown, context: Context) {
@@ -63,12 +65,24 @@ export async function handler(event: unknown, context: Context) {
       correlationId: context.awsRequestId,
       service: process.env.SERVICE_NAME ?? 'unknown',
       environment: (process.env.STAGE as 'development' | 'integration' | 'production') ?? 'development',
+      traceId: process.env._X_AMZN_TRACE_ID,
     },
     async () => {
       const logger = MUTS.logger(SettleService.name);
       logger.info('settle()', 'provider accepted', { avid, provider, outcome: 'accepted' });
     },
   );
+}
+```
+
+For the common Lambda case, `MUTS.runFromLambda(event, context, fn)` fills `awsRequestId` from the Lambda context, `service` from `SERVICE` or `SERVICE_NAME`, `environment` from `ENVIRONMENT` or `STAGE` (`development` | `integration` | `production` only), and `traceId` from `_X_AMZN_TRACE_ID`. Pass a fourth argument to override any field (for example `correlationId`). It does not read authorizer claims or request bodies.
+
+```ts
+export async function handler(event: unknown, context: Context) {
+  return MUTS.runFromLambda(event, context, async () => {
+    const logger = MUTS.logger(SettleService.name);
+    logger.info('settle()', 'provider accepted', { avid, provider, outcome: 'accepted' });
+  });
 }
 ```
 
@@ -98,6 +112,7 @@ A logger emits its own level and every level above it.
 |-----|-------|--------------------|
 | `LOG_SAMPLE_RATE` | Float in `[0, 1]` | `0` (no DEBUG elevation) |
 | `LOG_MAX_BYTES` | Positive integer | No cap |
+| `LOG_BOOT` | `0` / `false` / `no` to suppress the first-emit boot marker | Boot on (default) |
 
 `LOG_SAMPLE_RATE` is one decision per invocation, not per line. `MUTS.run()` at handler entry rolls the sample and binds context. Legacy `LoggerService.refreshSampling()` still works without ALS. Elevation requires an explicit roll. `isDebugSampled()` does not roll on read. Until you roll, it is false even if `LOG_SAMPLE_RATE=1`.
 
@@ -237,7 +252,7 @@ EMF lines go to `process.stdout.write` (not `console.log`) so CloudWatch can ext
 
 ## Read the output
 
-Default emit is one compact JSON object per line. Every line includes `"fmt": "muts-v4"`. The first emit also writes a boot line so Insights can detect modern format.
+Default emit is one compact JSON object per line. Every line includes `"fmt": "muts-v4"` as the last key (human fields first: `clazz`, `name`, `func`, `msg`, `data`, then other fields, then `at`, then `fmt`). The first emit also writes a boot line so Insights can detect modern format. Set `LOG_BOOT=0` (or `false` / `no`) to suppress the boot marker.
 
 ```json
 {"name":"SettleService","func":"settle()","msg":"provider accepted","data":{"avid":"av_123","cardNumber":">>> REDACTED <<<"},"level":"info","at":"2026-08-30T16:00:00.000Z","fmt":"muts-v4"}
@@ -257,7 +272,7 @@ Entry and exit logging from `@inOut` defaults to `debug` and writes metadata onl
 
 ## Migrate toward 4.0
 
-1. Prefer `MUTS.logger()` and `MUTS.metrics()` with `MUTS.run()` at handler entry.
+1. Prefer `MUTS.logger()` and `MUTS.metrics()` with `MUTS.run()` or `MUTS.runFromLambda()` at handler entry.
 2. Rely on default org filters. Extra filters on `named()` merge with them; they do not replace them.
 3. Destructure `data` and keep secrets out of fields on purpose.
 4. Drive levels with `LOG_LEVEL` and class names. Use `!` only when you must override a coded level.

@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [4.0.0-beta.10] — 2026-12-04
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Added
+
+- Optional `traceId` on request context and every sealed log line when bound. `MUTS.runFromLambda` sets it from `_X_AMZN_TRACE_ID` when present.
+- `MUTS.runFromLambda(event, lambdaContext, fn, overrides?)` fills `awsRequestId`, `service` (`SERVICE` or `SERVICE_NAME`), `environment` (`ENVIRONMENT` or `STAGE` when it is `development` | `integration` | `production`), and `traceId`. Does not read authorizer claims or bodies.
+- `LOG_BOOT=0` (also `false` / `no`) suppresses the first-emit boot marker.
+
+### Docs
+
+- README: `runFromLambda`, `traceId`, `LOG_BOOT`, and `fmt`-last key order.
+- Modernization plan tip: integration line is `4.0.0-beta.10`; Pino peer is gone; soak then promote.
+
 ## [4.0.0-beta.9] — 2026-12-03
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.

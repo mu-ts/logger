@@ -48,14 +48,30 @@ export function buildBootMarkerEmit(): SerializedEmit {
 }
 
 /**
+ * Boot marker is on by default. Set LOG_BOOT to 0, false, or no to suppress.
+ */
+export function isBootMarkerEnabled(): boolean {
+  const value: string | undefined = process.env.LOG_BOOT;
+  if (!value) {
+    return true;
+  }
+  const normalized: string = value.trim().toLowerCase();
+  return normalized !== '0' && normalized !== 'false' && normalized !== 'no';
+}
+
+/**
  * Write one boot line on the first emit so Insights can detect modern format.
  * Callers pass a sink write so boot uses the same path as application lines.
+ * Honors LOG_BOOT=0 after marking the process as boot-attempted.
  */
 export function emitBootMarkerOnce(write: (emit: SerializedEmit) => void): void {
   if (bootWritten) {
     return;
   }
   bootWritten = true;
+  if (!isBootMarkerEnabled()) {
+    return;
+  }
   write(buildBootMarkerEmit());
 }
 

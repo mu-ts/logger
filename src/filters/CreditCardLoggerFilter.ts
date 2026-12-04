@@ -4,6 +4,7 @@ import { LoggerFilter, ToRedact } from '../index';
 const SKIP_VALUE_SCAN_FIELDS: ReadonlySet<string> = new Set([
   'awsrequestid',
   'correlationid',
+  'traceid',
 ]);
 
 /**

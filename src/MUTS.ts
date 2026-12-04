@@ -1,3 +1,4 @@
+import { contextFromLambda, type LambdaInvokeContext } from './context/lambdaContext';
 import type { RequestContext, RequestContextInput } from './context/requestContext';
 import { normalizeRequestContextInput, runWithRequestContext } from './context/requestContext';
 import { clearProcessSamplingState, parseSampleRate, rollSampled } from './emit/sampling';
@@ -57,5 +58,18 @@ export class MUTS {
     } finally {
       clearProcessSamplingState();
     }
+  }
+
+  /**
+   * Bind context from Lambda invoke context and process env, then run fn.
+   * Fills awsRequestId, service, environment, and traceId. Does not read authorizer claims.
+   */
+  public static runFromLambda<T>(
+    event: unknown,
+    lambdaContext: LambdaInvokeContext | undefined,
+    fn: () => T,
+    overrides?: Partial<RequestContextInput>,
+  ): T {
+    return MUTS.run(contextFromLambda(event, lambdaContext, overrides), fn);
   }
 }

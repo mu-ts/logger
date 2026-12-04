@@ -128,12 +128,13 @@ IaC owns the deployed default. Do not bake a permanent production override into 
 
 Bind these at handler entry so they appear on every line. Some fields let you group. Some fields let you open one request.
 
-Use `MUTS.run()` at Lambda handler entry (see package README). Pass ids only in context fields. Do not put raw headers, tokens, or cookies in `correlationId` or `awsRequestId`.
+Use `MUTS.run()` or `MUTS.runFromLambda()` at Lambda handler entry (see package README). Pass ids only in context fields. Do not put raw headers, tokens, or cookies in `correlationId`, `awsRequestId`, or `traceId`.
 
 | Field | Required | Why |
 |-------|----------|-----|
 | `awsRequestId` | Yes | Pinpoint. This Lambda invocation. Join to platform logs and X-Ray. |
-| Correlation or trace id | Yes | Join. One request across Lambdas, SNS, SQS, and Step Functions. Aggregation of the journey. |
+| `correlationId` | Yes | Join. One request across Lambdas, SNS, SQS, and Step Functions. Aggregation of the journey. |
+| `traceId` | When present | Join to X-Ray / ALB (`_X_AMZN_TRACE_ID`). Optional; `runFromLambda` binds it when set. |
 | `service` | Yes | Aggregation. Group or filter by which service wrote the line. |
 | `environment` | Yes | Aggregation. Separate production from integration without guessing. |
 | Business id | When known | Pinpoint. This AVID, transaction id, conversation id, merchant id, or idempotency key. |
@@ -157,8 +158,8 @@ Cost is how expensive each line is. Sparse INFO is not "delete INFO". A few outc
 5. **Sample high-volume success.** Always keep ERROR. Sample routine success INFO on hot paths when volume hurts, such as health checks.
 6. **Retention.** Set explicit retention on every log group. A starting point is 30 to 90 days in production, shorter in integration. Do not leave retention as Never expire.
 7. **Payload caps.** Prefer ids and counts in `data`. Set `LOG_MAX_BYTES` so a sealed line that still overflows drops `data`, strips `err` and `errs` stacks, then shortens `msg`, then emits a minimal envelope that keeps `awsRequestId`, `correlationId`, `service`, and `environment` when bound. The cap is the UTF-8 size of the emitted string, including pretty output.
-8. **Sampled DEBUG.** Set `LOG_SAMPLE_RATE` in `[0, 1]`. Wrap the handler in `MUTS.run()` at entry. That rolls one sample per invocation and binds context on every line. Legacy `LoggerService.refreshSampling()` still works for unmigrated handlers. Elevation requires an explicit roll. `isDebugSampled()` does not roll on read. Sampling can elevate `debug()` when `LOG_LEVEL=info`. It does not elevate at `warn` or stricter. It never elevates `isTrace()`.
-9. **Lambda Advanced Logging Controls.** Application log-level filtering requires Lambda `LogFormat: JSON`. When `AWS_LAMBDA_LOG_FORMAT=JSON`, `@mu-ts/logger` passes one object to `console.*` so ALC nests muts-v4 under `message` (object). Stringify-then-`console.log` leaves an escaped string. Kill switch: `LOG_ALC_OBJECT=0`. Production default is `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO` when you are not sampling. When `LOG_SAMPLE_RATE > 0`, ALC must allow DEBUG, typically `applicationLogLevel=DEBUG`. Otherwise Lambda drops sampled `console.debug` lines. EMF goes through `process.stdout.write`, not `console.log`.
+8. **Sampled DEBUG.** Set `LOG_SAMPLE_RATE` in `[0, 1]`. Wrap the handler in `MUTS.run()` or `MUTS.runFromLambda()` at entry. That rolls one sample per invocation and binds context on every line. Legacy `LoggerService.refreshSampling()` still works for unmigrated handlers. Elevation requires an explicit roll. `isDebugSampled()` does not roll on read. Sampling can elevate `debug()` when `LOG_LEVEL=info`. It does not elevate at `warn` or stricter. It never elevates `isTrace()`.
+9. **Lambda Advanced Logging Controls.** Application log-level filtering requires Lambda `LogFormat: JSON`. When `AWS_LAMBDA_LOG_FORMAT=JSON`, `@mu-ts/logger` passes one object to `console.*` so ALC nests muts-v4 under `message` (object). Stringify-then-`console.log` leaves an escaped string. Kill switch: `LOG_ALC_OBJECT=0`. Production default is `LOG_LEVEL=info` and ALC `applicationLogLevel=INFO` when you are not sampling. When `LOG_SAMPLE_RATE > 0`, ALC must allow DEBUG, typically `applicationLogLevel=DEBUG`. Otherwise Lambda drops sampled `console.debug` lines. EMF goes through `process.stdout.write`, not `console.log`. Set `LOG_BOOT=0` only when you must suppress the first-emit boot marker.
 
 ## Message text
 
@@ -330,6 +331,7 @@ Under ALC JSON, that boot payload is nested under envelope `message` as an objec
 
 | Version | Date | Summary |
 |---------|------|---------|
+| 2.3 | 2026-12-04 | `MUTS.runFromLambda`, optional `traceId`, `LOG_BOOT=0`. |
 | 2.2 | 2026-09-02 | ALC object emit under `AWS_LAMBDA_LOG_FORMAT=JSON`. Dual-shape Insights (`message.fmt`). EMF via stdout. |
 | 2.1 | 2026-09-01 | `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`. ALC filtering needs `LogFormat: JSON`. Sampling needs ALC DEBUG. `@inOut` / `@duration` deprecated. |
 | 2 | 2026-08-30 | Sparse INFO as a few outcome lines. Authvia signal map. Development as local. Codes. Unique retry lines. Context why. Confluence is a mirror. |

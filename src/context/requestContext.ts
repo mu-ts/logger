@@ -7,6 +7,8 @@ export interface RequestContext {
   correlationId?: string;
   service?: string;
   environment?: LogEnvironment;
+  /** X-Ray / ALB trace header when present (e.g. Lambda `_X_AMZN_TRACE_ID`). */
+  traceId?: string;
   debugSampled?: boolean;
 }
 
@@ -19,6 +21,7 @@ export const REQUEST_CONTEXT_FIELD_KEYS: readonly (keyof RequestContextInput)[] 
   'correlationId',
   'service',
   'environment',
+  'traceId',
 ];
 
 /** Max UTF-8 bytes per bound context field at MUTS.run(). */
@@ -50,6 +53,7 @@ export function normalizeRequestContextInput(input: RequestContextInput): Reques
     correlationId: boundContextField(input.correlationId),
     service: boundContextField(input.service),
     environment: boundContextField(input.environment) as LogEnvironment | undefined,
+    traceId: boundContextField(input.traceId),
   };
 }
 

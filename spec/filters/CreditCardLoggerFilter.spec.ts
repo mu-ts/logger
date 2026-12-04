@@ -43,7 +43,7 @@ describe('CreditCardLoggerFilter', () => {
     expect(filter.redact({ value: requestId })).toBe(requestId);
   });
 
-  it.each(['awsRequestId', 'correlationId'])(
+  it.each(['awsRequestId', 'correlationId', 'traceId'])(
     'skips value scanning for context field %s',
     (fieldName: string) => {
       const requestId: string = '6f7a439b-e384-47c3-a904-786545718961';

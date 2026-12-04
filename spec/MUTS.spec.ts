@@ -29,6 +29,7 @@ describe('MUTS.run', () => {
         correlationId: 'corr-456',
         service: 'transaction-authorize',
         environment: 'integration',
+        traceId: 'Root=1-abc;Parent=def;Sampled=1',
       },
       () => {
         const ctx = getRequestContext();
@@ -36,6 +37,7 @@ describe('MUTS.run', () => {
         expect(ctx?.correlationId).toBe('corr-456');
         expect(ctx?.service).toBe('transaction-authorize');
         expect(ctx?.environment).toBe('integration');
+        expect(ctx?.traceId).toBe('Root=1-abc;Parent=def;Sampled=1');
       },
     );
   });
@@ -91,6 +93,80 @@ describe('MUTS.run', () => {
     await MUTS.run({ awsRequestId: 'async-req' }, async () => {
       await Promise.resolve();
       expect(getRequestContext()?.awsRequestId).toBe('async-req');
+    });
+  });
+});
+
+describe('MUTS.runFromLambda', () => {
+  beforeEach(() => {
+    resetEmitStateForTests();
+    LoggerService.resetFiltersForTests();
+    resetSamplingForTests();
+    vi.unstubAllEnvs();
+  });
+
+  afterEach(() => {
+    resetEmitStateForTests();
+    LoggerService.resetFiltersForTests();
+    resetSamplingForTests();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('binds awsRequestId, env service/environment, and traceId', () => {
+    vi.stubEnv('SERVICE_NAME', 'canary-service');
+    vi.stubEnv('STAGE', 'development');
+    vi.stubEnv('_X_AMZN_TRACE_ID', 'Root=1-trace;Sampled=1');
+
+    MUTS.runFromLambda({}, { awsRequestId: 'lambda-req-1' }, () => {
+      const ctx = getRequestContext();
+      expect(ctx?.awsRequestId).toBe('lambda-req-1');
+      expect(ctx?.service).toBe('canary-service');
+      expect(ctx?.environment).toBe('development');
+      expect(ctx?.traceId).toBe('Root=1-trace;Sampled=1');
+    });
+  });
+
+  it('prefers SERVICE and ENVIRONMENT over SERVICE_NAME and STAGE', () => {
+    vi.stubEnv('SERVICE', 'payments');
+    vi.stubEnv('SERVICE_NAME', 'ignored');
+    vi.stubEnv('ENVIRONMENT', 'production');
+    vi.stubEnv('STAGE', 'development');
+
+    MUTS.runFromLambda(undefined, { awsRequestId: 'aws-9' }, () => {
+      const ctx = getRequestContext();
+      expect(ctx?.service).toBe('payments');
+      expect(ctx?.environment).toBe('production');
+    });
+  });
+
+  it('applies overrides after env defaults', () => {
+    vi.stubEnv('SERVICE_NAME', 'from-env');
+    vi.stubEnv('STAGE', 'integration');
+
+    MUTS.runFromLambda(
+      {},
+      { awsRequestId: 'aws-2' },
+      () => {
+        const ctx = getRequestContext();
+        expect(ctx?.awsRequestId).toBe('override-req');
+        expect(ctx?.service).toBe('override-service');
+        expect(ctx?.correlationId).toBe('corr-1');
+        expect(ctx?.environment).toBe('integration');
+      },
+      {
+        awsRequestId: 'override-req',
+        service: 'override-service',
+        correlationId: 'corr-1',
+      },
+    );
+  });
+
+  it('ignores unrecognized STAGE values', () => {
+    vi.stubEnv('STAGE', 'staging');
+
+    MUTS.runFromLambda({}, { awsRequestId: 'aws-3' }, () => {
+      expect(getRequestContext()?.environment).toBeUndefined();
     });
   });
 });

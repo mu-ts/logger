@@ -13,6 +13,7 @@ import { LogLevelString } from './interfaces/LogLevelString';
 import { LoggerService } from './LoggerService';
 import { MUTS } from './MUTS';
 
+export type { LambdaInvokeContext } from './context/lambdaContext';
 export type { LogEnvironment, RequestContext, RequestContextInput } from './context/requestContext';
 export type { Metrics } from './interfaces/Metrics';
 export {
