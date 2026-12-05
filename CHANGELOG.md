@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [4.0.0-beta.12] — 2026-12-05
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Changed
+
+- **Breaking for Node 22:** Node engines are `^24.0.0 || >=26`, the same range as `@mu-ts/endpoints` 4. Node 22 is no longer supported. Node 24 is the floor and the primary runtime. Node 26 stays supported.
+- CI tests on Node 24 and 26.
+
+### Docs
+
+- README and modernization plan quote the new engines range.
+
 ## [4.0.0-beta.11] — 2026-12-04
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.

@@ -1,13 +1,13 @@
 {
   "name": "@mu-ts/logger",
-  "version": "4.0.0-beta.11",
+  "version": "4.0.0-beta.12",
   "description": "Simple, lightweight and extendable logging.",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "author": "matt.filion@gmail.com",
   "homepage": "https://github.com/mu-ts/logger#readme",
   "engines": {
-    "node": "^22.13.0 || ^24.0.0 || >=26"
+    "node": "^24.0.0 || >=26"
   },
   "publishConfig": {
     "access": "public",
