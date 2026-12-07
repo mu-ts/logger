@@ -35,10 +35,20 @@ if (fs.existsSync(pkgPath)) {
   pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   check('package name', pkg.name === '@mu-ts/logger', pkg.name);
   check('package version', typeof pkg.version === 'string', pkg.version);
+  check(
+    'package engines.node (^24 || >=26)',
+    typeof (pkg.engines && pkg.engines.node) === 'string'
+      && (pkg.engines.node.includes('24') || pkg.engines.node.includes('26')),
+    pkg.engines && pkg.engines.node,
+  );
 }
 
 const nodeMajor = Number(process.versions.node.split('.')[0]);
-check('node engines (>=16)', nodeMajor >= 16, process.versions.node);
+check(
+  'node runtime (^24 || >=26)',
+  nodeMajor === 24 || nodeMajor >= 26,
+  process.versions.node,
+);
 
 check('lib/index.js present', fs.existsSync(libPath), libPath);
 
@@ -52,6 +62,11 @@ if (fs.existsSync(libPath)) {
       'lib exports LoggerService',
       typeof mod.LoggerService === 'function' || typeof mod.LoggerService === 'object',
       typeof mod.LoggerService,
+    );
+    check(
+      'lib exports MUTS',
+      typeof mod.MUTS === 'function' || typeof mod.MUTS === 'object',
+      typeof mod.MUTS,
     );
     const resolvedLib = realpathOrResolve(require.resolve(libPath));
     const rootPrefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;

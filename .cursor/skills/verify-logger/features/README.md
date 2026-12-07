@@ -6,17 +6,20 @@ file as the recipe.
 
 ## Baseline preconditions
 
-- Repo root is the `@mu-ts/logger` checkout; `npm run build` has produced `lib/`.
+- Repo root is the `@mu-ts/logger` checkout on the **v4-beta** line;
+  `npm run build` has produced `lib/`.
+- Node runtime is `^24 || >=26`.
 - Set `VERIFY_LOGGER_ROOT` to the repo root and a unique `VERIFY_LOGGER_RUN_ID`.
 - Evidence goes to `VERIFY_LOGGER_EVIDENCE` (default under
   `.cursor/skills/verify-logger/artifacts/<run-id>/`).
 - Put `.cursor/skills/verify-logger/bin` on `PATH` or invoke
   `.cursor/skills/verify-logger/bin/verify-logger` with a relative path.
 - Run `verify-logger doctor` and require package `@mu-ts/logger`, loadable
-  `lib/index.js`, and Node `>=16`.
+  `lib/index.js` (with `MUTS`), and Node `24` or `>=26`.
 - Drive only through fresh Node child processes started by `verify-logger drive`.
   Never reuse a process that already imported `lib` when the case needs a clean
   `LOG_LEVEL` parse or empty `LoggerService` cache.
+- Harness cases default `LOG_BOOT=0` and `LOG_PRETTY=1` unless you override them.
 
 ## Driving conventions
 

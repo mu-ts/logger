@@ -26,7 +26,7 @@ Preconditions:
 - Case sets `LOG_LEVEL=debug` (or uses `atLevel`) so `@inOut` default debug lines
   are enabled.
 
-- **Sync inOut.** Run `verify-logger drive --feature decorators --case inout-sync`. Exit code `0`. Captured output includes `inOut -->`, `inOut <--`, `doSync()`, and the argument `verify-inout`. Return value is `ok:verify-inout`.
+- **Sync inOut.** Run `verify-logger drive --feature decorators --case inout-sync`. Exit code `0`. Captured output includes `inOut -->`, `inOut <--`, `doSync()`, and logger name `Probe.inOut`. Return value is `ok:verify-inout`.
 - **Proof.** Keep `decorators/inout-sync.result.json` and stdout.
 
 ## Gotchas
@@ -34,5 +34,7 @@ Preconditions:
 - `@inOut` defaults to level `debug`. An `info` default logger hides it.
 - Decorator loggers are named `<Class>.inOut` / `<Class>.duration` via
   `LoggerService.named`.
+- On v4, `@inOut` is deprecated (console warn) and logs `argCount` / `settled`
+  instead of raw args/results.
 - Async methods emit three `@inOut` lines (enter, promisified, exit).
 - `@duration` uses `console.time`/`timeEnd`, not JSON statements.

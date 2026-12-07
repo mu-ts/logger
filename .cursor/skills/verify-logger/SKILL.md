@@ -50,10 +50,10 @@ process cleanup (this surface creates no daemons).
 
 Require exit `0` and these facts in the report:
 
-- `package` is `@mu-ts/logger`
-- `lib/index.js` is present and loadable
-- `node` major is `>=16` (engines floor)
-- `build` path resolves under this repo (not a global install)
+- `package` is `@mu-ts/logger` (v4 beta line)
+- `lib/index.js` is present and loadable; exports include `LoggerService` and `MUTS`
+- `node` major is `24` or `>=26` (package `engines.node`: `^24.0.0 || >=26`)
+- `build` path resolves under this repo (not a global install; realpath-aware)
 
 If doctor fails, rebuild with Launch. Never drive a different package version or
 an unbuilt tree.
@@ -73,13 +73,14 @@ Stable handles (public API, not DOM):
 
 | Handle | Meaning |
 |--------|---------|
-| `LoggerService.named(name\|config)` | create/get named logger |
+| `LoggerService.named(name\|config)` | create/get named logger (org filters auto-applied on v4) |
 | `LoggerService.setLevel` / `getLevel` | default level |
-| `LoggerService.registerFilter` | attach global filters before `named` |
-| `logger.info\|debug\|…` / `logger.log(level, …)` | emit |
+| `LoggerService.registerFilter` | attach extra filters (org defaults already present) |
+| `logger.info\|debug\|…` / `logger.log(level, …)` | emit via v4 pipeline (`fmt: muts-v4`) |
 | `process.env.LOG_LEVEL` | `default;name level;!name level` (set before first `LoggerService` use in that process) |
+| `LOG_BOOT` / `LOG_PRETTY` | harness defaults `0` / `1` so statements are stable and pretty |
 | `@inOut` / `@duration` | decorators on methods |
-| `CreditCardLoggerFilter` / `SensitiveNameLoggerFilter` | built-in filters |
+| `CreditCardLoggerFilter` / `SensitiveNameLoggerFilter` | built-in filters (also org defaults) |
 
 Prefer feature recipes under `features/` over inventing new entry points.
 

@@ -35,9 +35,10 @@ Preconditions:
 
 - Filters passed to `named()` apply only when that lowercased name is first
   created. A cached logger keeps its original filters.
-- Redaction runs while serializing `data` for deep copy. String `msg` values and
-  `Error.message` / stacks are not passed through `redact` today. Treat those
-  paths as out of scope for this behavioral happy-path case; the formal skill
-  `verify-logger-filter-emission` covers the full emission promise.
+- On v4, `sealLogStatement` / `redactDeep` redacts the full statement tree
+  (`msg`, `data`, `err`, …). The formal skill
+  `verify-logger-filter-emission` covers that promise across placements.
+- `LoggerService.named` always applies org CreditCard + SensitiveName filters;
+  extra filters on `named(..., filters)` merge with those defaults.
 - `registerFilter` is process-global; prefer per-`named` filters in isolated
   cases to avoid ordering surprises.

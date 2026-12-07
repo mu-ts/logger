@@ -20,11 +20,12 @@ Preconditions:
 
 - `verify-logger doctor` exits 0.
 
-- **Adornments and timer.** Run `verify-logger drive --feature adornments-and-timing --case adornment-on-statement`. Exit code `0`. Parsed statement includes `service: verify-logger` and `region: local`. A captured line mentions the `tick` timer label.
+- **Adornments and timer.** Run `verify-logger drive --feature adornments-and-timing --case adornment-on-statement`. Exit code `0`. Parsed statement includes `squad: verify-logger` and `region: local`. Reserved key `service` must not appear from adornments. A captured line mentions the `tick` timer label.
 - **Proof.** Keep `adornments-and-timing/adornment-on-statement.result.json` and stdout.
 
 ## Gotchas
 
 - Adornments are not applied to decorator logger output (documented README limit).
 - Timer output is not JSON; match the label substring on the console timer line.
-- Adornments intentionally add fields beyond the `LoggerStatement` interface.
+- Reserved adornment keys (`service`, `level`, `msg`, context ids, …) are skipped
+  on v4; use non-reserved keys such as `squad` / `region` in proofs.

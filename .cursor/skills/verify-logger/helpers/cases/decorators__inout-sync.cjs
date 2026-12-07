@@ -28,13 +28,14 @@ const ok =
   texts.includes('inOut -->') &&
   texts.includes('inOut <--') &&
   texts.includes('doSync()') &&
-  texts.includes('verify-inout');
+  texts.includes('Probe.inOut');
 
 finish({
   ok,
   case: 'inout-sync',
   returned,
   lines: cap.lines,
-  expect: 'sync @inOut emits enter and exit debug JSON mentioning doSync() and args',
+  expect:
+    'sync @inOut emits enter/exit debug JSON for doSync() (v4 logs argCount, not arg values; may warn deprecated)',
   observed: texts.slice(0, 1200),
 });

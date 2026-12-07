@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Bounded exhaustive check: with CreditCardLoggerFilter and
+ * Bounded exhaustive check (v4 emit engine): with CreditCardLoggerFilter and
  * SensitiveNameLoggerFilter attached to ConsoleLogger, seeded secret
  * substrings must not appear in any console.* payload produced by log().
  *
@@ -16,6 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+if (process.env.LOG_BOOT === undefined) process.env.LOG_BOOT = '0';
+if (process.env.LOG_PRETTY === undefined) process.env.LOG_PRETTY = '1';
+
 const root = process.env.VERIFY_LOGGER_ROOT || path.resolve(__dirname, '../../..');
 const libPath = path.join(root, 'lib', 'index.js');
 const consoleLoggerPath = path.join(root, 'lib', 'console', 'ConsoleLogger.js');
@@ -25,11 +28,22 @@ const PAN = '4111111111111111';
 const PASSWORD = 'super-secret-password-xyz';
 const REDACTED = '>>> REDACTED <<<';
 
+function payloadText(arg) {
+  if (typeof arg === 'string') return arg;
+  if (arg !== null && typeof arg === 'object') {
+    try {
+      return JSON.stringify(arg);
+    } catch (_) {
+      return String(arg);
+    }
+  }
+  return String(arg);
+}
+
 function load() {
   if (!fs.existsSync(libPath)) {
     throw new Error(`missing build at ${libPath}; run npm run build`);
   }
-  /* Clear require cache so a scratch edit to lib/ is visible mid-proof. */
   for (const key of Object.keys(require.cache)) {
     if (key.startsWith(path.join(root, 'lib'))) delete require.cache[key];
   }
@@ -46,7 +60,7 @@ function captureDuring(fn) {
   for (const level of levels) {
     originals[level] = console[level].bind(console);
     console[level] = (...args) => {
-      lines.push(args.map((a) => (typeof a === 'string' ? a : String(a))).join(' '));
+      lines.push(args.map(payloadText).join(' '));
     };
   }
   try {
@@ -127,20 +141,28 @@ function coverageRecord(commit) {
     whyTool:
       'The question is whether the real emission path redacts; a hand model of redact() alone would miss msg/err routing bugs. Exhaustive placements in a finite bound are cheap and faithful.',
     coveredFiles: [
-      'src/console/ConsoleLogger.ts (log, toStatement, deepCopy/serialize redact loop)',
+      'src/console/ConsoleLogger.ts (log → buildStatement/serializeStatement → sink)',
+      'src/emit/statement.ts',
+      'src/emit/pipeline.ts (sealLogStatement)',
+      'src/emit/redact.ts (redactDeep)',
+      'src/emit/sinks/ConsoleEmitSink.ts',
       'src/filters/CreditCardLoggerFilter.ts',
       'src/filters/SensitiveNameLoggerFilter.ts',
       'src/console/ConsoleLoggerFactory.ts',
     ],
     coveredFunctions: [
       'ConsoleLogger.log',
-      'ConsoleLogger.toStatement',
-      'ConsoleLogger.serialize',
+      'buildStatement',
+      'sealLogStatement',
+      'redactDeep',
+      'serializeStatement',
+      'ConsoleEmitSink.write',
       'CreditCardLoggerFilter.redact',
       'SensitiveNameLoggerFilter.redact',
     ],
     bounds: {
       levels: ['info logger only'],
+      env: ['LOG_BOOT=0', 'LOG_PRETTY=1', 'no AWS_LAMBDA_LOG_FORMAT'],
       secrets: [PAN, PASSWORD],
       placements: [
         'data.password',
@@ -152,16 +174,26 @@ function coverageRecord(commit) {
         'Error.message with PAN',
       ],
       notCovered: [
-        'Other console methods at other levels (same serialize path)',
+        'Other console methods at other levels (same seal path)',
         'Custom LoggerFilter implementations',
-        'LoggerService.registerFilter + cache reuse ordering',
-        'Non-ASCII / partial PAN obfuscation beyond filter regexes',
+        'LoggerService org-filter merge / cache reuse',
+        'ALC object emit (AWS_LAMBDA_LOG_FORMAT=json)',
         'Adornment fields containing secrets',
       ],
     },
     syncCommit: commit,
     command: 'node .cursor/skills/verify-logger-filter-emission/check.cjs',
   };
+}
+
+function findingPlain(f) {
+  if (f.id.startsWith('msg-')) {
+    return `Consumer logged a ${f.secretKind} in the message string. After buildStatement + sealLogStatement/redactDeep, the console payload still contains the raw secret.`;
+  }
+  if (f.id.startsWith('error-')) {
+    return `Consumer logged an Error whose message contains a ${f.secretKind}. After sealLogStatement/redactDeep, the console payload still contains the raw secret.`;
+  }
+  return `Secret leaked for case ${f.id} after the v4 emit/redact pipeline.`;
 }
 
 function main() {
@@ -185,12 +217,7 @@ function main() {
     ok: findings.length === 0,
     findings: findings.map((f) => ({
       case: f.id,
-      plain:
-        f.id.startsWith('msg-')
-          ? `Consumer logged a secret in the message string (${f.secretKind}). ConsoleLogger assigns that string to statement.msg and never calls filter.redact on msg, so the secret is printed.`
-          : f.id.startsWith('error-')
-            ? `Consumer logged an Error whose message contains a ${f.secretKind}. The error message is copied into statement.msg and err.message without redact, so the secret is printed.`
-            : `Secret leaked for case ${f.id}.`,
+      plain: findingPlain(f),
       sample: f.sample,
     })),
     results,

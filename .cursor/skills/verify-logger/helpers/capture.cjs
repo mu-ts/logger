@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 
-/** Capture console.* writes for a drive case. */
+/** Capture console.* writes for a drive case (v4 emit path). */
 
 function installCapture() {
+  if (process.env.LOG_BOOT === undefined) process.env.LOG_BOOT = '0';
+  if (process.env.LOG_PRETTY === undefined) process.env.LOG_PRETTY = '1';
+
   const lines = [];
   const levels = ['log', 'info', 'debug', 'warn', 'error'];
   const originals = {};
@@ -12,7 +15,19 @@ function installCapture() {
     console[level] = (...args) => {
       lines.push({
         stream: level,
-        text: args.map((a) => (typeof a === 'string' ? a : String(a))).join(' '),
+        text: args
+          .map((a) => {
+            if (typeof a === 'string') return a;
+            if (a !== null && typeof a === 'object') {
+              try {
+                return JSON.stringify(a);
+              } catch (_) {
+                return String(a);
+              }
+            }
+            return String(a);
+          })
+          .join(' '),
       });
     };
   }
@@ -35,4 +50,19 @@ function finish(payload) {
   process.exit(payload.ok ? 0 : 1);
 }
 
-module.exports = { installCapture, loadLib, finish };
+/** Prefer the first captured line that parses as a muts log statement. */
+function firstStatement(lines) {
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line.text);
+      if (parsed && typeof parsed === 'object' && (parsed.name || parsed.fmt || parsed.msg)) {
+        return parsed;
+      }
+    } catch (_) {
+      /* keep scanning */
+    }
+  }
+  return null;
+}
+
+module.exports = { installCapture, loadLib, finish, firstStatement };
