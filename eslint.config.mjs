@@ -30,6 +30,8 @@ export default tseslint.config(
       '.build/**',
       'spec/**',
       'eslint.config.mjs',
+      // Agent verification harnesses are plain Node CJS outside tsconfig.
+      '.cursor/**',
     ],
   },
   {
