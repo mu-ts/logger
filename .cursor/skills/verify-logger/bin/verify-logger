@@ -2,11 +2,18 @@
 # verify-logger — launch, doctor, drive, cleanup for @mu-ts/logger behavioral verification
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Prefer physical paths so doctor can compare against require.resolve realpaths
+# when the checkout is reached through a symlink (e.g. /tmp → /private/tmp).
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 HELPERS="$SKILL_DIR/helpers"
 
-export VERIFY_LOGGER_ROOT="${VERIFY_LOGGER_ROOT:-$ROOT}"
+if [[ -n "${VERIFY_LOGGER_ROOT:-}" ]]; then
+  VERIFY_LOGGER_ROOT="$(cd "$VERIFY_LOGGER_ROOT" && pwd -P)"
+else
+  VERIFY_LOGGER_ROOT="$ROOT"
+fi
+export VERIFY_LOGGER_ROOT
 export VERIFY_LOGGER_RUN_ID="${VERIFY_LOGGER_RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
 export VERIFY_LOGGER_EVIDENCE="${VERIFY_LOGGER_EVIDENCE:-$VERIFY_LOGGER_ROOT/.cursor/skills/verify-logger/artifacts/$VERIFY_LOGGER_RUN_ID}"
 

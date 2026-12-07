@@ -4,13 +4,23 @@
 const fs = require('fs');
 const path = require('path');
 
-const root = process.env.VERIFY_LOGGER_ROOT || path.resolve(__dirname, '../../../..');
+function realpathOrResolve(candidate) {
+  try {
+    return fs.realpathSync(candidate);
+  } catch (_) {
+    return path.resolve(candidate);
+  }
+}
+
+const rootLogical = process.env.VERIFY_LOGGER_ROOT || path.resolve(__dirname, '../../../..');
+const root = realpathOrResolve(rootLogical);
 const pkgPath = path.join(root, 'package.json');
 const libPath = path.join(root, 'lib', 'index.js');
 
 const report = {
   ok: true,
   root,
+  rootLogical,
   checks: [],
 };
 
@@ -43,10 +53,12 @@ if (fs.existsSync(libPath)) {
       typeof mod.LoggerService === 'function' || typeof mod.LoggerService === 'object',
       typeof mod.LoggerService,
     );
+    const resolvedLib = realpathOrResolve(require.resolve(libPath));
+    const rootPrefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
     check(
       'lib resolves under VERIFY_LOGGER_ROOT',
-      require.resolve(libPath).startsWith(root),
-      require.resolve(libPath),
+      resolvedLib === root || resolvedLib.startsWith(rootPrefix),
+      { resolvedLib, root },
     );
   } catch (err) {
     loadError = err;
