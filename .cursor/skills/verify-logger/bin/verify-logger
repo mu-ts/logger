@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# verify-logger — launch, doctor, drive, cleanup for @mu-ts/logger behavioral verification
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HELPERS="$SKILL_DIR/helpers"
+
+export VERIFY_LOGGER_ROOT="${VERIFY_LOGGER_ROOT:-$ROOT}"
+export VERIFY_LOGGER_RUN_ID="${VERIFY_LOGGER_RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
+export VERIFY_LOGGER_EVIDENCE="${VERIFY_LOGGER_EVIDENCE:-$VERIFY_LOGGER_ROOT/.cursor/skills/verify-logger/artifacts/$VERIFY_LOGGER_RUN_ID}"
+
+usage() {
+  cat <<EOF
+Usage: verify-logger <command> [options]
+
+Commands:
+  launch              npm ci + npm run build; prepare evidence dir
+  doctor              read-only health check of this checkout's build
+  drive               run one feature case (see features/)
+      --feature <id>  required: named-logging | log-level-env | filters-redaction | decorators | adornments-and-timing
+      --case <id>     optional; default is the feature's primary case
+  cleanup             remove /tmp scratch for this RUN_ID; keep evidence
+
+Environment:
+  VERIFY_LOGGER_ROOT       repo root (default: detected)
+  VERIFY_LOGGER_RUN_ID     run id (default: utc timestamp + pid)
+  VERIFY_LOGGER_EVIDENCE   evidence directory (default: skill artifacts/<run-id>)
+EOF
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  launch)
+    mkdir -p "$VERIFY_LOGGER_EVIDENCE"
+    cd "$VERIFY_LOGGER_ROOT"
+    npm ci
+    npm run build
+    test -f lib/index.js
+    node -e "const m=require('./lib'); if(!m.LoggerService) process.exit(2); console.log('ready', Object.keys(m).sort().join(','))"
+    echo "VERIFY_LOGGER_RUN_ID=$VERIFY_LOGGER_RUN_ID"
+    echo "VERIFY_LOGGER_EVIDENCE=$VERIFY_LOGGER_EVIDENCE"
+    ;;
+  doctor)
+    node "$HELPERS/doctor.cjs"
+    ;;
+  drive)
+    feature=""
+    case_id=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --feature) feature="${2:-}"; shift 2 ;;
+        --case) case_id="${2:-}"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+      esac
+    done
+    if [[ -z "$feature" ]]; then
+      echo "--feature is required" >&2
+      usage >&2
+      exit 2
+    fi
+    mkdir -p "$VERIFY_LOGGER_EVIDENCE"
+    node "$HELPERS/drive.cjs" --feature "$feature" ${case_id:+--case "$case_id"}
+    ;;
+  cleanup)
+    rm -rf "/tmp/verify-logger-${VERIFY_LOGGER_RUN_ID}"*
+    echo "cleanup: removed /tmp/verify-logger-${VERIFY_LOGGER_RUN_ID}* (evidence kept at $VERIFY_LOGGER_EVIDENCE)"
+    ;;
+  -h|--help|"")
+    usage
+    exit 0
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
