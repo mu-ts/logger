@@ -31,7 +31,7 @@ export class ConsoleLogger implements Logger {
     return this.loggerFactory.newLogger({
       name: `${this.name}.${childName}`,
       level: typeof options !== 'string' ? options.level || this.level : this.level,
-    });
+    }, this.filters);
   }
 
   public start(label: string): void {
@@ -218,6 +218,8 @@ export class ConsoleLogger implements Logger {
       if (statement.data) statement.data = this.deepCopy(statement.data) as Record<string, unknown>;
       // if (this.filters) this.filters.forEach((filter: LoggerFilter) => filter.filter(statement));
     }
+    if (statement.err) statement.err = this.deepCopy(statement.err) as Error;
+    if (statement.errs) statement.errs = this.deepCopy(statement.errs) as Error[];
     return this.readableOutput(statement); // re-order output for readability
   }
 
@@ -236,22 +238,42 @@ export class ConsoleLogger implements Logger {
   private serialize<T>(object: T): string {
     const serialized: string = JSON.stringify(
       object,
-      (name: string, value: any) => {
-        if (!this.filters) return value;
-        if (typeof value === 'object'
-            || (typeof value !== 'string' && typeof value !== 'number')) return value;
+      (name: string, value: unknown) => {
+        if (!this.filters || !ConsoleLogger.isFilterable(value)) return value;
 
-        let newValue: any = value;
+        /**
+         * Objects and arrays are offered to every filter before their children are walked,
+         * so a sensitive name redacts the whole value. When no filter replaces them, the
+         * returned value is walked and each child is filtered under its own name.
+         */
+        let newValue: unknown = value;
         for (const filter of this.filters) {
-          if (String(newValue).includes('REDACTED')) return newValue;
-          /* Filter out redacted fields. */
-          newValue = filter.redact({ fieldName: name, value: newValue });
+          const redacted: unknown = filter.redact({ fieldName: name, value: newValue });
+          if (!ConsoleLogger.isStringCoercion(newValue, redacted)) newValue = redacted;
         }
         return newValue;
       },
       undefined,
     );
     return serialized;
+  }
+
+  private static isFilterable(value: unknown): boolean {
+    if (value === null) return false;
+    return ['object', 'string', 'number', 'boolean'].includes(typeof value);
+  }
+
+  /**
+   * Filters written for primitive values may run String() over an object and return the
+   * result unchanged. That is not a redaction, and accepting it would print '[object Object]'.
+   */
+  private static isStringCoercion(original: unknown, redacted: unknown): boolean {
+    if (typeof original !== 'object' || original === null || typeof redacted !== 'string') return false;
+    try {
+      return redacted === String(original);
+    } catch {
+      return false;
+    }
   }
 
   private static toString(statement: LoggerStatement): string {

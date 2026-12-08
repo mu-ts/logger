@@ -16,6 +16,7 @@ export class CreditCardLoggerFilter implements LoggerFilter {
   );
 
   public redact({ value }: ToRedact): unknown {
+    if (typeof value !== 'string' && typeof value !== 'number') return value;
     const strValue: string = String(value);
     if (strValue === this.replaceValue || strValue.length < 12) return value; // try to avoid unnecessary regex checks
     return strValue
