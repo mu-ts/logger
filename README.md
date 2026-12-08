@@ -172,6 +172,8 @@ __NOTE:__ Statements clone data being output, to avoid filters manipulating your
 
 While filters can be declared globally on the LoggerService, you can override or provide specific filters when `calling LoggerService.named()`. There is an optional 2nd argument that takes a list of filters.
 
+Filters registered with `LoggerService.registerFilter()` apply to every logger that uses the global filters, including loggers created before the filter was registered (for example by `@inOut()` at import time). Filters passed to `LoggerService.named()` for a logger that already exists are added to that logger. Child loggers apply their parent's filters.
+
 ### Credit Card Filtering
 
 Looks for numbers that 'look' like a credit card. Checks both `data` and `msg` of a `LoggerStatement`. Any value found that is suspected of being a credit card value is replaced with `>>> REDACTED <<<`.
