@@ -31,15 +31,15 @@ export class ConsoleLogger implements Logger {
     return this.loggerFactory.newLogger({
       name: `${this.name}.${childName}`,
       level: typeof options !== 'string' ? options.level || this.level : this.level,
-    });
+    }, this.filters);
   }
 
   public start(label: string): void {
-    console.time(`${this.name}.${label}`);
+    console.time(`${this.name}.${this.redactScalar('label', label)}`);
   }
 
   public stop(label: string): void {
-    console.timeEnd(`${this.name}.${label}`);
+    console.timeEnd(`${this.name}.${this.redactScalar('label', label)}`);
   }
 
   public setLevel(level: LogLevelString): void {
@@ -210,15 +210,16 @@ export class ConsoleLogger implements Logger {
       Object.keys(this.adornments).forEach((key: string) => ((statement as any)[key] = this.adornments?.[key]));
     }
 
-    if (statement.data || statement.msg) {
-      /**
-       * If a deep clone is not done of the objects then there is a risk of
-       * modifying a logged object during filtering of logged out data.
-       */
-      if (statement.data) statement.data = this.deepCopy(statement.data) as Record<string, unknown>;
-      // if (this.filters) this.filters.forEach((filter: LoggerFilter) => filter.filter(statement));
-    }
-    return this.readableOutput(statement); // re-order output for readability
+    /**
+     * Everything that came from the logged parameters (msg, func, clazz, err, errs, data) and
+     * the adornments is deep copied through the filters, so no caller supplied text reaches the
+     * output unfiltered and logged objects are never modified by filtering.
+     */
+    const { name, level: statementLevel, at, ...content } = statement;
+    const filtered: Partial<LoggerStatement> = this.deepCopy(content) as Partial<LoggerStatement>;
+    return this.readableOutput({
+      ...filtered, name, level: statementLevel, at,
+    } as LoggerStatement); // re-order output for readability
   }
 
   /**
@@ -237,21 +238,50 @@ export class ConsoleLogger implements Logger {
     const serialized: string = JSON.stringify(
       object,
       (name: string, value: any) => {
-        if (!this.filters) return value;
-        if (typeof value === 'object'
-            || (typeof value !== 'string' && typeof value !== 'number')) return value;
-
-        let newValue: any = value;
-        for (const filter of this.filters) {
-          if (String(newValue).includes('REDACTED')) return newValue;
-          /* Filter out redacted fields. */
-          newValue = filter.redact({ fieldName: name, value: newValue });
-        }
-        return newValue;
+        if (!this.filters?.length) return value;
+        if (value && typeof value === 'object' && !Array.isArray(value)) return this.redactKeys(value as Record<string, unknown>);
+        if (typeof value !== 'string' && typeof value !== 'number') return value;
+        return this.redactScalar(name, value);
       },
       undefined,
     );
     return serialized;
+  }
+
+  /**
+   * Runs every filter over a single value. Filters are not skipped when a value already
+   * contains the redaction marker, since the rest of the value can still hold sensitive data.
+   */
+  private redactScalar<T>(fieldName: string, value: T): T {
+    if (!this.filters?.length) return value;
+    let newValue: unknown = value;
+    for (const filter of this.filters) {
+      newValue = filter.redact({ fieldName, value: newValue });
+    }
+    return newValue as T;
+  }
+
+  /**
+   * Property names are printed as well, so they are run through the filters too. A copy is
+   * only made when a name changes. Names that redact to the same value get a numeric suffix
+   * so no entry is dropped.
+   */
+  private redactKeys(value: Record<string, unknown>): Record<string, unknown> {
+    const entries: Array<[string, unknown]> = Object.entries(value);
+    const redactedKeys: string[] = entries.map(([key]: [string, unknown]) => String(this.redactScalar('', key)));
+    if (redactedKeys.every((key: string, index: number) => key === entries[index][0])) return value;
+
+    const redacted: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    redactedKeys.forEach((key: string, index: number) => {
+      let uniqueKey: string = key;
+      let suffix: number = 1;
+      while (Object.prototype.hasOwnProperty.call(redacted, uniqueKey)) {
+        suffix += 1;
+        uniqueKey = `${key} (${suffix})`;
+      }
+      redacted[uniqueKey] = entries[index][1];
+    });
+    return redacted;
   }
 
   private static toString(statement: LoggerStatement): string {

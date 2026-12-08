@@ -174,7 +174,7 @@ While filters can be declared globally on the LoggerService, you can override or
 
 ### Credit Card Filtering
 
-Looks for numbers that 'look' like a credit card. Checks both `data` and `msg` of a `LoggerStatement`. Any value found that is suspected of being a credit card value is replaced with `>>> REDACTED <<<`.
+Looks for numbers that 'look' like a credit card. Checks `msg`, `func`, `clazz`, `data`, every logged error (message, stack and properties) and adornments of a `LoggerStatement`, along with child loggers and timer labels. Any value found that is suspected of being a credit card value is replaced with `>>> REDACTED <<<`.
 
 ```
 import { LoggerService, CreditCardLoggerFilter } from '@mu-ts/logger';
