@@ -241,13 +241,14 @@ export class ConsoleLogger implements Logger {
         if (typeof value === 'object'
             || (typeof value !== 'string' && typeof value !== 'number')) return value;
 
-        let newValue: any = value;
-        for (const filter of this.filters) {
-          if (String(newValue).includes('REDACTED')) return newValue;
-          /* Filter out redacted fields. */
-          newValue = filter.redact({ fieldName: name, value: newValue });
-        }
-        return newValue;
+        /**
+         * Every filter must see every value. Filters are responsible for leaving their own
+         * replacement token untouched, so caller-supplied text can never skip redaction.
+         */
+        return this.filters.reduce(
+          (newValue: unknown, filter: LoggerFilter) => filter.redact({ fieldName: name, value: newValue }),
+          value,
+        );
       },
       undefined,
     );
