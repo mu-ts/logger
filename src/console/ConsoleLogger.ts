@@ -232,7 +232,9 @@ export class ConsoleLogger implements Logger {
      * This is pretty heavy-handed. We can update this to a more efficient
      * algorithm if a performance issue is located with it.
      */
-    return JSON.parse(this.serialize<Record<string, unknown>>(target as Record<string, unknown>));
+    if (!this.filters) return JSON.parse(this.serialize<unknown>(target));
+    /* Filters are handed objects, so they must only ever see a copy of the caller's data. */
+    return JSON.parse(this.serialize<unknown>(JSON.parse(JSON.stringify(target))));
   }
 
   private serialize<T>(object: T): string {
