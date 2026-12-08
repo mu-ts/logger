@@ -31,6 +31,14 @@ export class LoggerService {
 
   /**
    *
+   * @return the process-wide filters registered with registerFilter(), if any.
+   */
+  public static getFilters(): LoggerFilter[] | undefined {
+    return this.filters;
+  }
+
+  /**
+   *
    * @param loggerFactory to use when creating new logger instances.
    */
   public static setLoggerFactory(loggerFactory: LoggerFactory) {

@@ -1,6 +1,7 @@
 import { Logger, LoggerFactory, LoggerFilter, LogLevelString } from '../index';
 import { LoggerConfig } from '../interfaces/LoggerConfig';
 import { LoggerStatement } from '../interfaces/LoggerStatement';
+import { LoggerService } from '../LoggerService';
 
 export class ConsoleLogger implements Logger {
   private _level: LogLevelString;
@@ -28,10 +29,22 @@ export class ConsoleLogger implements Logger {
   public child(_options: string | LoggerConfig): Logger {
     const options: LoggerConfig = typeof _options === 'string' ? { name: _options } : _options;
     const childName: string = options.name || `${this.name}.child`;
-    return this.loggerFactory.newLogger({
-      name: `${this.name}.${childName}`,
-      level: typeof options !== 'string' ? options.level || this.level : this.level,
-    });
+    return this.loggerFactory.newLogger(
+      {
+        name: `${this.name}.${childName}`,
+        level: typeof options !== 'string' ? options.level || this.level : this.level,
+      },
+      this.activeFilters,
+    );
+  }
+
+  /**
+   * Filters given to this logger, or the process-wide filters registered on LoggerService
+   * when none were given. Resolved on each use so filters registered after this logger
+   * was created still apply.
+   */
+  private get activeFilters(): LoggerFilter[] | undefined {
+    return this.filters ?? LoggerService.getFilters();
   }
 
   public start(label: string): void {
@@ -234,15 +247,16 @@ export class ConsoleLogger implements Logger {
   }
 
   private serialize<T>(object: T): string {
+    const filters: LoggerFilter[] | undefined = this.activeFilters;
     const serialized: string = JSON.stringify(
       object,
       (name: string, value: any) => {
-        if (!this.filters) return value;
+        if (!filters) return value;
         if (typeof value === 'object'
             || (typeof value !== 'string' && typeof value !== 'number')) return value;
 
         let newValue: any = value;
-        for (const filter of this.filters) {
+        for (const filter of filters) {
           if (String(newValue).includes('REDACTED')) return newValue;
           /* Filter out redacted fields. */
           newValue = filter.redact({ fieldName: name, value: newValue });
