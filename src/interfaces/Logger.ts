@@ -1,5 +1,6 @@
 import { LogLevelString } from './LogLevelString';
 import { LoggerConfig } from './LoggerConfig';
+import { LoggerFilter } from './LoggerFilter';
 
 /**
  * Each logger instance should be created via the LoggerService using 'named'. The value
@@ -59,6 +60,14 @@ export interface Logger {
    * Returns the current logging level of this logger.
    */
   getLevel(): LogLevelString;
+
+  /**
+   * Adds filters to this logger, in addition to the filters it already applies. Used when
+   * `LoggerService.named()` is called with filters for a logger that already exists.
+   *
+   * @param filters to apply to every statement this logger writes.
+   */
+  addFilters?(filters: LoggerFilter[]): void;
 
   /**
    * Creates a child instance from this logger. Depending on the underlying implementation

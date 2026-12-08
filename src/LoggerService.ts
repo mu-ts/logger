@@ -16,7 +16,12 @@ export class LoggerService {
 
   private static loggerFactory: LoggerFactory | undefined;
 
-  private static filters?: LoggerFilter[] | undefined;
+  /**
+   * Shared by reference with every logger created without explicit filters, so it must
+   * only ever be mutated in place. Loggers created before a filter is registered (for
+   * example by decorators at import time) still see it.
+   */
+  private static readonly filters: LoggerFilter[] = [];
 
   /**
    *
@@ -25,7 +30,6 @@ export class LoggerService {
    *               data like passwords, credit cards or secrets.
    */
   public static registerFilter(filter: LoggerFilter): void {
-    if (!this.filters) this.filters = [];
     this.filters.push(filter);
   }
 
@@ -102,6 +106,8 @@ export class LoggerService {
       logger = this.loggerFactory.newLogger({ name, level, adornments: options.adornments }, filters || this.filters);
 
       this.cache[safeName] = logger;
+    } else if (filters?.length) {
+      logger.addFilters?.(filters);
     }
 
     /**

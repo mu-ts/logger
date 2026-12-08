@@ -9,6 +9,10 @@ export class ConsoleLogger implements Logger {
 
   private readonly adornments?: Record<string, string>;
 
+  private readonly addedFilters: LoggerFilter[] = [];
+
+  private parent?: ConsoleLogger;
+
   constructor(
     { name, level = 'info', adornments }: LoggerConfig,
     private readonly loggerFactory: LoggerFactory,
@@ -28,10 +32,30 @@ export class ConsoleLogger implements Logger {
   public child(_options: string | LoggerConfig): Logger {
     const options: LoggerConfig = typeof _options === 'string' ? { name: _options } : _options;
     const childName: string = options.name || `${this.name}.child`;
-    return this.loggerFactory.newLogger({
+    const child: Logger = this.loggerFactory.newLogger({
       name: `${this.name}.${childName}`,
       level: typeof options !== 'string' ? options.level || this.level : this.level,
+    }, this.filters);
+    if (child instanceof ConsoleLogger) child.parent = this;
+    return child;
+  }
+
+  public addFilters(filters: LoggerFilter[]): void {
+    filters.forEach((filter: LoggerFilter) => {
+      if (!this.addedFilters.includes(filter)) this.addedFilters.push(filter);
     });
+  }
+
+  private addedFilterChain(): LoggerFilter[] {
+    return this.parent ? [...this.addedFilters, ...this.parent.addedFilterChain()] : this.addedFilters;
+  }
+
+  /**
+   * Resolved on every statement so that filters registered or added after this logger
+   * was created are applied.
+   */
+  private activeFilters(): LoggerFilter[] {
+    return [...new Set([...(this.filters || []), ...this.addedFilterChain()])];
   }
 
   public start(label: string): void {
@@ -234,15 +258,16 @@ export class ConsoleLogger implements Logger {
   }
 
   private serialize<T>(object: T): string {
+    const filters: LoggerFilter[] = this.activeFilters();
     const serialized: string = JSON.stringify(
       object,
       (name: string, value: any) => {
-        if (!this.filters) return value;
+        if (!filters.length) return value;
         if (typeof value === 'object'
             || (typeof value !== 'string' && typeof value !== 'number')) return value;
 
         let newValue: any = value;
-        for (const filter of this.filters) {
+        for (const filter of filters) {
           if (String(newValue).includes('REDACTED')) return newValue;
           /* Filter out redacted fields. */
           newValue = filter.redact({ fieldName: name, value: newValue });
