@@ -170,7 +170,7 @@ export class ConsoleLogger implements Logger {
         if (param instanceof Error) {
           const anError: Error = {
             ...{
-              type: param.constructor.name,
+              type: ConsoleLogger.typeName(param, 'Error'),
               message: param.message,
               stack: param.stack,
             },
@@ -185,7 +185,7 @@ export class ConsoleLogger implements Logger {
           }
         } else if (param && typeof param === 'object') {
           if (!accumulator.data) accumulator.data = {};
-          const name: string = param.constructor.name;
+          const name: string = ConsoleLogger.typeName(param, 'Object');
           if (name === 'Object') accumulator.data = { ...accumulator.data, ...param };
           else {
             accumulator.data[name] = { ...param };
@@ -252,6 +252,22 @@ export class ConsoleLogger implements Logger {
       undefined,
     );
     return serialized;
+  }
+
+  /**
+   * Resolves the class name from the prototype, never from the value's own `constructor`
+   * property, which logged data (for example parsed JSON) can set to anything, including null.
+   *
+   * @param value to name.
+   * @param fallback when no named constructor function is found.
+   */
+  private static typeName(value: object, fallback: string): string {
+    const prototype: unknown = Object.getPrototypeOf(value);
+    if (!prototype || typeof prototype !== 'object') return fallback;
+    const ctor: unknown = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+    if (typeof ctor !== 'function') return fallback;
+    const name: unknown = Object.getOwnPropertyDescriptor(ctor, 'name')?.value;
+    return typeof name === 'string' && name ? name : fallback;
   }
 
   private static toString(statement: LoggerStatement): string {
