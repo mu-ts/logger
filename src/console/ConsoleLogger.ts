@@ -140,37 +140,37 @@ export class ConsoleLogger implements Logger {
    */
   private toStatement(level: LogLevelString, ...params: unknown[]): LoggerStatement {
     const statement: LoggerStatement = params
-      .filter((param: unknown) => param !== undefined)
+      .filter((param: unknown) => param !== undefined && param !== null)
       .reduce((accumulator: LoggerStatement, param: unknown): LoggerStatement => {
 
         if (!accumulator.at) accumulator.at = new Date();
 
         if (!accumulator.clazz) {
           if (typeof param !== 'string' && (param as LoggerStatement).clazz) {
-            accumulator.clazz = `${(param as LoggerStatement).clazz}`;
+            accumulator.clazz = ConsoleLogger.toText((param as LoggerStatement).clazz);
           }
         }
 
         if (!accumulator.func) {
           if (typeof param === 'string' && param.endsWith('()')) accumulator.func = param;
           else if ((param as LoggerStatement).func) {
-            accumulator.func = `${(param as LoggerStatement).func}`;
+            accumulator.func = ConsoleLogger.toText((param as LoggerStatement).func);
           }
         }
 
         if (!accumulator.msg) {
           if (typeof param === 'string' && !param.endsWith('()')) accumulator.msg = param;
           else if ((param as LoggerStatement).msg) {
-            accumulator.msg = `${(param as LoggerStatement).msg}`;
+            accumulator.msg = ConsoleLogger.toText((param as LoggerStatement).msg);
           } else if ((param as Error).message) {
-            accumulator.msg = `${(param as Error).message}`;
+            accumulator.msg = ConsoleLogger.toText((param as Error).message);
           }
         }
 
         if (param instanceof Error) {
           const anError: Error = {
             ...{
-              type: param.constructor.name,
+              type: ConsoleLogger.typeName(param),
               message: param.message,
               stack: param.stack,
             },
@@ -185,7 +185,7 @@ export class ConsoleLogger implements Logger {
           }
         } else if (param && typeof param === 'object') {
           if (!accumulator.data) accumulator.data = {};
-          const name: string = param.constructor.name;
+          const name: string = ConsoleLogger.typeName(param);
           if (name === 'Object') accumulator.data = { ...accumulator.data, ...param };
           else {
             accumulator.data[name] = { ...param };
@@ -252,6 +252,28 @@ export class ConsoleLogger implements Logger {
       undefined,
     );
     return serialized;
+  }
+
+  /**
+   * Uses the prototype's constructor, as an own `constructor` property (e.g. from parsed JSON) or a
+   * null prototype (e.g. querystring.parse) cannot be trusted to have a name.
+   */
+  private static typeName(value: object): string {
+    const prototype: { constructor?: unknown } | null = Object.getPrototypeOf(value);
+    if (!prototype || typeof prototype.constructor !== 'function') return 'Object';
+    return prototype.constructor.name;
+  }
+
+  /**
+   * Values may carry a non-callable toString/valueOf (e.g. from parsed JSON), which makes
+   * plain string conversion throw.
+   */
+  private static toText(value: unknown): string {
+    try {
+      return `${value}`;
+    } catch {
+      return Object.prototype.toString.call(value);
+    }
   }
 
   private static toString(statement: LoggerStatement): string {

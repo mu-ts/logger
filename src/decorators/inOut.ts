@@ -29,7 +29,7 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
 
       const result: unknown = method.apply(this, args);
 
-      if ((typeof result === 'function' || typeof result === 'object') && typeof (result as Promise<unknown>).then === 'function') {
+      if (result !== null && (typeof result === 'function' || typeof result === 'object') && typeof (result as Promise<unknown>).then === 'function') {
         decoratorLogger.log(atLevel, {
           func: `${String(propertyKey)}()`,
           clazz: parent,

@@ -27,7 +27,7 @@ export function duration() {
        * Duck typing to check if the response is a promise. In the case a promise is returned we want
        * to know when the promise value is resolved.
        */
-      if ((typeof result === 'function' || typeof result === 'object') && typeof result.then === 'function') {
+      if (result !== null && (typeof result === 'function' || typeof result === 'object') && typeof result.then === 'function') {
         result = result.then((resolvedValue: any) => {
           decoratorLogger.stop(`${String(propertyKey)}`);
           return resolvedValue;
