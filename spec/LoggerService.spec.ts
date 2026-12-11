@@ -4,6 +4,7 @@ import {
   CreditCardLoggerFilter,
   LoggerService,
   SensitiveNameLoggerFilter,
+  SensitiveQueryLoggerFilter,
   type Logger,
   type LoggerFactory,
   type LoggerFilter,
@@ -160,12 +161,13 @@ describe('LoggerService', () => {
     });
 
     it('applies org filters by default without registerFilter', () => {
-      expect.assertions(3);
+      expect.assertions(4);
       LoggerService.setLoggerFactory({
         newLogger: (_options, filters) => {
-          expect(filters?.length).toBeGreaterThanOrEqual(2);
+          expect(filters?.length).toBeGreaterThanOrEqual(3);
           expect(filters?.some((filter) => filter instanceof CreditCardLoggerFilter)).toBe(true);
           expect(filters?.some((filter) => filter instanceof SensitiveNameLoggerFilter)).toBe(true);
+          expect(filters?.some((filter) => filter instanceof SensitiveQueryLoggerFilter)).toBe(true);
           return {
             getLevel: () => 'info',
             setLevel: () => undefined,
@@ -195,8 +197,9 @@ describe('LoggerService', () => {
       }
 
       LoggerService.named('MergeOrgFilters', [new ExtraFilter() as unknown as LoggerFilter]);
-      expect(seen[0].length).toBeGreaterThanOrEqual(3);
+      expect(seen[0].length).toBeGreaterThanOrEqual(4);
       expect(seen[0].some((filter) => filter instanceof CreditCardLoggerFilter)).toBe(true);
+      expect(seen[0].some((filter) => filter instanceof SensitiveQueryLoggerFilter)).toBe(true);
     });
 
     it('returns the cached logger when extra filters are omitted or empty on the second call', () => {

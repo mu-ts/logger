@@ -2,6 +2,7 @@ import { ConsoleLoggerFactory } from './console/ConsoleLoggerFactory';
 import { isDebugSampled, refreshSampling, resetSamplingForTests } from './emit/sampling';
 import { CreditCardLoggerFilter } from './filters/CreditCardLoggerFilter';
 import { SensitiveNameLoggerFilter } from './filters/SensitiveNameLoggerFilter';
+import { SensitiveQueryLoggerFilter } from './filters/SensitiveQueryLoggerFilter';
 import { DefaultLevels } from './interfaces/DefaultLevels';
 
 import { Logger, LoggerConfig, LoggerFactory, LoggerFilter, LogLevelString } from './index';
@@ -171,7 +172,7 @@ export class LoggerService {
   }
 
   /**
-   * Org CreditCard and SensitiveName filters always apply. Extra filters append.
+   * Org CreditCard, SensitiveName, and SensitiveQuery filters always apply. Extra filters append.
    */
   private static mergeFilters(extra?: LoggerFilter[]): LoggerFilter[] {
     this.ensureOrgFilters();
@@ -209,7 +210,7 @@ export class LoggerService {
   }
 
   /**
-   * Register CreditCard and SensitiveName filters once.
+   * Register CreditCard, SensitiveName, and SensitiveQuery filters once.
    */
   private static ensureOrgFilters(): void {
     if (this.orgFiltersEnsured) {
@@ -220,6 +221,7 @@ export class LoggerService {
     this.filters = [
       new CreditCardLoggerFilter(),
       new SensitiveNameLoggerFilter(),
+      new SensitiveQueryLoggerFilter(),
       ...existing,
     ];
   }

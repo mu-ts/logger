@@ -4,6 +4,7 @@ import { duration } from './decorators/duration';
 import { inOut } from './decorators/inOut';
 import { CreditCardLoggerFilter } from './filters/CreditCardLoggerFilter';
 import { SensitiveNameLoggerFilter } from './filters/SensitiveNameLoggerFilter';
+import { SensitiveQueryLoggerFilter } from './filters/SensitiveQueryLoggerFilter';
 import { Logger } from './interfaces/Logger';
 import { LoggerConfig } from './interfaces/LoggerConfig';
 import { LoggerFactory } from './interfaces/LoggerFactory';
@@ -30,4 +31,5 @@ export {
   duration,
   CreditCardLoggerFilter,
   SensitiveNameLoggerFilter,
+  SensitiveQueryLoggerFilter,
 };
