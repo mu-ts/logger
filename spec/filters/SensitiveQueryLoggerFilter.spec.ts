@@ -66,10 +66,17 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ value: input })).toBe(`authorization=${REDACTED}`);
   });
 
-  it('redacts authorization=Bearer with a literal space before the token', () => {
+  it('redacts authorization=Bearer through the query delimiter path', () => {
     const input: string = 'ok=1&authorization=Bearer PLACEHOLDER_TOKEN avid=av_1';
-    expect(filter.redact({ value: input })).toBe(
-      `ok=1&authorization=${REDACTED} avid=av_1`,
+    expect(filter.redact({ value: input })).toBe(`ok=1&authorization=${REDACTED}`);
+  });
+
+  it('redacts unencoded Token and DPoP schemes through the query delimiter path', () => {
+    expect(filter.redact({ value: 'authorization=Token PLACEHOLDER_TOKEN' })).toBe(
+      `authorization=${REDACTED}`,
+    );
+    expect(filter.redact({ value: '?ok=1&authorization=DPoP PLACEHOLDER_DPOP' })).toBe(
+      `?ok=1&authorization=${REDACTED}`,
     );
   });
 
