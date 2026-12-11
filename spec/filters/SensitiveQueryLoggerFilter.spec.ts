@@ -182,6 +182,13 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it('redacts embedded secrets when the secret value itself contains ?', () => {
+    const input: string = 'failed payload=client_secret=ab?TAIL username=alice';
+    expect(filter.redact({ value: input })).toBe(
+      `failed payload=client_secret=${REDACTED} username=alice`,
+    );
+  });
+
   it('keeps grant_type=password as a non-sensitive name with password as the value', () => {
     const input: string = 'grant_type=password&username=alice&password=PLACEHOLDER_PASSWORD';
     expect(filter.redact({ fieldName: 'body', value: input })).toBe(
