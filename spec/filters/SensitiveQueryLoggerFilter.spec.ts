@@ -49,6 +49,13 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it('redacts Authorization Bearer tokens in JSON-shaped header dumps', () => {
+    const input: string = '{"Authorization":"Bearer PLACEHOLDER_TOKEN"}';
+    expect(filter.redact({ value: input })).toBe(
+      `{"Authorization":"Bearer ${REDACTED}"}`,
+    );
+  });
+
   it('redacts Authorization Basic tokens in header form', () => {
     const input: string = 'Authorization: Basic PLACEHOLDER_BASIC';
     expect(filter.redact({ value: input })).toBe(`Authorization: Basic ${REDACTED}`);

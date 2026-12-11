@@ -31,9 +31,13 @@ const SENSITIVE_QUERY_VALUE: RegExp = new RegExp(
   'gi',
 );
 
-/** Header-shaped Authorization lines (`Authorization: Bearer …`). Query-shaped `authorization=` is handled above. */
+/**
+ * Header-shaped Authorization lines (`Authorization: Bearer …`).
+ * Optional quotes cover JSON / inspected header dumps.
+ * Query-shaped `authorization=` is handled above.
+ */
 const AUTHORIZATION_HEADER_VALUE: RegExp = new RegExp(
-  '(^|[\\s,;])(authorization\\s*:\\s*)((?:bearer|basic)\\s+)([^\\s,;]+)',
+  '(^|[\\s,;{])(["\']?authorization["\']?\\s*:\\s*)(["\']?)((?:bearer|basic)\\s+)([^\\s,;"\']+)',
   'gi',
 );
 
@@ -60,8 +64,10 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
         _match: string,
         prefix: string,
         label: string,
-        scheme: string | undefined,
-      ): string => `${prefix}${label}${scheme ?? ''}${this.replaceValue}`,
+        openQuote: string,
+        scheme: string,
+        _token: string,
+      ): string => `${prefix}${label}${openQuote}${scheme}${this.replaceValue}`,
     );
 
     return next;
