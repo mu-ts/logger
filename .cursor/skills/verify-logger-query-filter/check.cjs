@@ -3,15 +3,16 @@
 
 /**
  * Differential soak for SensitiveQueryLoggerFilter.
- * Head must not leak any secret that base already redacts.
+ * Head must not leak any secret that base already redacts, and must not emit
+ * two sentinels separated only by whitespace (one secret, two markers).
  *
  * Usage (repo root, after npm run build on head):
  *   node .cursor/skills/verify-logger-query-filter/check.cjs
  *   BASE_REF=origin/v4-beta node .cursor/skills/verify-logger-query-filter/check.cjs
  *
  * Exit codes:
- *   0 — no new leaks vs base
- *   2 — new leaks found (listed)
+ *   0 — no new leaks vs base, no duplicate sentinels on head
+ *   2 — new leaks or duplicate sentinels found (listed)
  *   1 — harness / load / build error
  */
 
@@ -58,6 +59,8 @@ function leaks(output) {
   return output.includes(marker) || /\u0000/.test(output);
 }
 
+const duplicateSentinel = /REDACTED <<<\s*>>> REDACTED/;
+
 function buildCases() {
   const prefixes = [
     '',
@@ -84,6 +87,7 @@ function buildCases() {
     'private key',
     'account number',
     'security code',
+    'passphrase',
   ];
   const spacings = ['=', ' =', '= ', ' = ', '\t=\t'];
   const values = [
@@ -95,8 +99,23 @@ function buildCases() {
     `${marker}?TAIL`,
     `form=client_secret=${marker}`,
     `https://h.example.test/x?client_secret=${marker}&ok=1`,
+    `correct horse ${marker}`,
+    'eyJhIjoxfQ==',
+    'b?=',
   ];
-  const suffixes = ['', ' ok=1', ' username=alice', ' now', ' y'];
+  const suffixes = [
+    '',
+    ' ok=1',
+    ' username=alice',
+    ' now',
+    ' y',
+    ` private key=${marker}`,
+    ` api key=${marker}`,
+    ` account number=${marker}`,
+    ` security code=${marker}`,
+    ` access_token=${marker}`,
+    `\npassword=${marker}`,
+  ];
 
   const cases = new Set();
 
@@ -130,6 +149,18 @@ function buildCases() {
     `user note=password= ${marker}`,
     `failed payload=authorization=Bearer ${marker} username=alice`,
     `failed payload=authorization=Token ${marker} username=alice`,
+    `failed payload=passphrase=correct horse ${marker}`,
+    `failed payload=client_secret=sekret private key=${marker}`,
+    `failed payload=client_secret=sekret api key=${marker}`,
+    `failed payload=client_secret=sekret account number=${marker}`,
+    `failed payload=client_secret=sekret security code=${marker}`,
+    `note url=https://h.example.test/x?password= ${marker}`,
+    `a=b c=https://h.example.test?password= ${marker}`,
+    `paging nextToken=eyJhIjoxfQ== access_token=${marker}`,
+    `x cursor=abc==\npassword=${marker}`,
+    `x a=b?= password=${marker}`,
+    `x a=b= = password=${marker}`,
+    `x a=c==d=  password=${marker}`,
   ]) {
     cases.add(hand);
   }
@@ -185,6 +216,7 @@ function main() {
   try {
     const baseFilter = loadFilter(base.libRoot);
     const newLeaks = [];
+    const duplicates = [];
     const fixed = [];
     let bothLeak = 0;
     let bothSafe = 0;
@@ -194,6 +226,10 @@ function main() {
       const baseOut = redact(baseFilter, input);
       const headLeaks = leaks(headOut);
       const baseLeaks = leaks(baseOut);
+
+      if (duplicateSentinel.test(headOut)) {
+        duplicates.push({ input, headOut });
+      }
 
       if (headLeaks && !baseLeaks) {
         newLeaks.push({ input, headOut, baseOut });
@@ -210,25 +246,25 @@ function main() {
       baseRef,
       cases: cases.length,
       newLeaks: newLeaks.length,
+      duplicateSentinels: duplicates.length,
       fixedVsBase: fixed.length,
       bothLeak,
       bothSafe,
     };
     console.log(JSON.stringify(summary, null, 2));
 
-    if (newLeaks.length > 0) {
-      console.error('\nNEW LEAKS vs base (first 20):');
-      for (const row of newLeaks.slice(0, 20)) {
+    for (const [label, rows] of [['NEW LEAKS vs base', newLeaks], ['DUPLICATE SENTINELS on head', duplicates]]) {
+      if (rows.length === 0) continue;
+      console.error(`\n${label} (first 20):`);
+      for (const row of rows.slice(0, 20)) {
         console.error(JSON.stringify(row));
       }
-      if (newLeaks.length > 20) {
-        console.error(`… and ${newLeaks.length - 20} more`);
+      if (rows.length > 20) {
+        console.error(`… and ${rows.length - 20} more`);
       }
-      process.exitCode = 2;
-      return;
     }
 
-    process.exitCode = 0;
+    process.exitCode = newLeaks.length > 0 || duplicates.length > 0 ? 2 : 0;
   } finally {
     base.cleanup();
   }

@@ -124,22 +124,45 @@ describe('SensitiveQueryLoggerFilter', () => {
   it.each([
     ['failed payload=client_secret =SECRET', `failed payload=client_secret =${REDACTED}`],
     ['failed payload=api key=SECRET', `failed payload=api key=${REDACTED}`],
-    [
-      'failed payload=authorization=Bearer SECRET username=alice',
-      `failed payload=authorization=${REDACTED} username=alice`,
-    ],
-    [
-      'failed payload=authorization=Token SECRET username=alice',
-      `failed payload=authorization=${REDACTED} username=alice`,
-    ],
+    ['failed payload=authorization=Bearer SECRET username=alice', `failed payload=authorization=${REDACTED}`],
+    ['failed payload=authorization=Token SECRET username=alice', `failed payload=authorization=${REDACTED}`],
   ])('redacts a secret that leads the value of a multi-word prose name %j', (input: string, expected: string) => {
     expect(filter.redact({ value: input })).toBe(expected);
   });
 
-  it('redacts a secret after spaces that leads the value of a multi-word prose name', () => {
-    const out: string = String(filter.redact({ value: 'user note=password= SECRET' }));
-    expect(out).not.toContain('SECRET');
-    expect(out.startsWith(`user note=password=${REDACTED}`)).toBe(true);
+  it.each([
+    ['failed payload=passphrase=correct horse battery', `failed payload=passphrase=${REDACTED}`],
+    ['failed payload=client_secret=sekret private key=SUPER', `failed payload=client_secret=${REDACTED}`],
+    ['failed payload=client_secret=sekret api key=SUPER', `failed payload=client_secret=${REDACTED}`],
+    ['failed payload=client_secret=sekret account number=SUPER', `failed payload=client_secret=${REDACTED}`],
+    ['failed payload=client_secret=sekret security code=SUPER', `failed payload=client_secret=${REDACTED}`],
+    ['failed payload=passphrase=correct horse battery&ok=1', `failed payload=passphrase=${REDACTED}&ok=1`],
+    [
+      'failed payload=client_secret=sekret&private key=SUPER',
+      `failed payload=client_secret=${REDACTED}&private key=${REDACTED}`,
+    ],
+  ])('redacts a multi-word prose name\'s nested secret through & or # %j', (input: string, expected: string) => {
+    for (const fieldName of ['msg', 'url'] as const) {
+      expect(filter.redact({ fieldName, value: input })).toBe(expected);
+    }
+  });
+
+  it.each([
+    ['user note=password= SECRET', `user note=password= ${REDACTED}`],
+    ['note url=https://h/x?password= SECRET', `note url=https://h/x?password= ${REDACTED}`],
+    ['a=b c=https://h?password= SECRET', `a=b c=https://h?password= ${REDACTED}`],
+  ])('redacts a nested secret after spaces with one sentinel %j', (input: string, expected: string) => {
+    expect(filter.redact({ value: input })).toBe(expected);
+  });
+
+  it.each([
+    ['paging nextToken=eyJhIjoxfQ== access_token=SECRET', `paging nextToken=eyJhIjoxfQ== access_token=${REDACTED}`],
+    ['x cursor=abc==\npassword=SECRET', `x cursor=abc==\npassword=${REDACTED}`],
+    ['x a=b?= password=SECRET', `x a=b?= password=${REDACTED}`],
+    ['x a=b= = password=SECRET', `x a=b= = password=${REDACTED}`],
+    ['x a=c==d=  password=SECRET', `x a=c==d=  password=${REDACTED}`],
+  ])('redacts a free-form secret after a value with a stray = %j', (input: string, expected: string) => {
+    expect(filter.redact({ value: input })).toBe(expected);
   });
 
   it('redacts in linear time across long whitespace runs', () => {
@@ -230,7 +253,7 @@ describe('SensitiveQueryLoggerFilter', () => {
   it('redacts embedded client_secret= under a non-sensitive free-form label', () => {
     const input: string = 'failed payload=client_secret=PLACEHOLDER_SECRET username=alice';
     expect(filter.redact({ fieldName: 'msg', value: input })).toBe(
-      `failed payload=client_secret=${REDACTED} username=alice`,
+      `failed payload=client_secret=${REDACTED}`,
     );
   });
 
@@ -277,14 +300,14 @@ describe('SensitiveQueryLoggerFilter', () => {
   it('redacts embedded secrets when the secret value itself contains ?', () => {
     const input: string = 'failed payload=client_secret=ab?TAIL username=alice';
     expect(filter.redact({ value: input })).toBe(
-      `failed payload=client_secret=${REDACTED} username=alice`,
+      `failed payload=client_secret=${REDACTED}`,
     );
   });
 
   it('redacts secrets nested under two non-sensitive free-form labels when the value contains ?', () => {
     const input: string = 'failed payload=form=client_secret=ab?TAIL username=alice';
     expect(filter.redact({ value: input })).toBe(
-      `failed payload=form=client_secret=${REDACTED} username=alice`,
+      `failed payload=form=client_secret=${REDACTED}`,
     );
   });
 
