@@ -93,6 +93,22 @@ describe('SensitiveQueryLoggerFilter', () => {
   });
 
   it.each([
+    ['password =SECRET1', `password =${REDACTED}`],
+    ['https://h/x?password =SECRET2', `https://h/x?password =${REDACTED}`],
+    ['a=1&client_secret =SECRET3', `a=1&client_secret =${REDACTED}`],
+    ['login password =SECRET4', `login password =${REDACTED}`],
+    ['password = SECRET5', `password = ${REDACTED}`],
+    ['hdr authorization = Bearer SECRET6 ok=1', `hdr authorization = ${REDACTED} ok=1`],
+  ])('redacts spaced = form %j', (input: string, expected: string) => {
+    expect(filter.redact({ value: input })).toBe(expected);
+  });
+
+  it('keeps spaced = text intact for non-sensitive names', () => {
+    const input: string = 'retry count = 3 at ?page =2&sort= asc';
+    expect(filter.redact({ value: input })).toBe(input);
+  });
+
+  it.each([
     ['x-api-key', 'https://api.example.test/x?x-api-key=PLACEHOLDER_X_API_KEY&ok=1'],
     ['client-secret', 'https://api.example.test/x?client-secret=PLACEHOLDER_CLIENT_SECRET&ok=1'],
     ['pwd', 'https://api.example.test/x?pwd=PLACEHOLDER_PWD&ok=1'],
