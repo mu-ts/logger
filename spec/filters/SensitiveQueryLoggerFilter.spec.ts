@@ -175,6 +175,12 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it('redacts free-form authorization values that contain >>>', () => {
+    expect(filter.redact({ value: 'hdr authorization=PLACEHOLDER_TOKEN>>>evil ok=1' })).toBe(
+      `hdr authorization=${REDACTED} ok=1`,
+    );
+  });
+
   it('redacts embedded secrets even when the outer value also contains ?', () => {
     const input: string = 'note see?docs payload=client_secret=PLACEHOLDER_SECRET';
     expect(filter.redact({ value: input })).toBe(
@@ -186,6 +192,13 @@ describe('SensitiveQueryLoggerFilter', () => {
     const input: string = 'failed payload=client_secret=ab?TAIL username=alice';
     expect(filter.redact({ value: input })).toBe(
       `failed payload=client_secret=${REDACTED} username=alice`,
+    );
+  });
+
+  it('redacts secrets nested under two non-sensitive free-form labels when the value contains ?', () => {
+    const input: string = 'failed payload=form=client_secret=ab?TAIL username=alice';
+    expect(filter.redact({ value: input })).toBe(
+      `failed payload=form=client_secret=${REDACTED} username=alice`,
     );
   });
 
