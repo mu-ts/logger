@@ -1,46 +1,21 @@
 import { LoggerFilter, ToRedact } from '../index';
+import { isSensitiveQueryParamName } from './sensitiveNames';
 
 const REDACTED: string = '>>> REDACTED <<<';
 
 /**
- * Query and form parameter names that commonly carry credentials in logged URLs
- * and Axios config strings. Keep this list explicit; bare words like `key` are
- * left to SensitiveNameLoggerFilter on field names.
+ * URL / form shaped: any assignment; name gate decides redaction.
+ * Sensitive values run to `&` or `#` because a raw `?` is legal inside them.
+ * Non-sensitive values are rescanned so a nested `?secret=` is still found.
  */
-const SENSITIVE_QUERY_NAME: string = [
-  'password',
-  'passwd',
-  'client_secret',
-  'clientsecret',
-  'refresh_token',
-  'refreshtoken',
-  'access_token',
-  'accesstoken',
-  'id_token',
-  'idtoken',
-  'api_key',
-  'apikey',
-  'api-key',
-  'authorization',
-  'secret',
-  'token',
-].join('|');
-
-/** URL / form shaped: value runs to the next param delimiter. */
-const SENSITIVE_QUERY_VALUE: RegExp = new RegExp(
-  `(^|[?&#])(${SENSITIVE_QUERY_NAME})=([^&#]*)`,
-  'gi',
-);
+const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^&#]*)/gi;
 
 /**
- * Free-form log lines: allow a space before the name, stop the value at
- * whitespace so trailing fields stay visible. Optional Bearer/Basic keeps
- * `authorization=Bearer <token>` fully covered.
+ * Free-form log lines: space before the name, value stops at whitespace.
+ * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
  */
-const SENSITIVE_QUERY_VALUE_AFTER_SPACE: RegExp = new RegExp(
-  `(\\s)(${SENSITIVE_QUERY_NAME})=((?:(?:bearer|basic)\\s+)?[^&#\\s]*)`,
-  'gi',
-);
+const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
+  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
 
 /**
  * Header-shaped Authorization lines (`Authorization: Bearer …`).
@@ -68,10 +43,16 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       _match: string,
       prefix: string,
       name: string,
-    ): string => `${prefix}${name}=${this.replaceValue}`;
+      assigned: string,
+    ): string => {
+      if (!isSensitiveQueryParamName(name)) {
+        return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceAssignment)}`;
+      }
+      return `${prefix}${name}=${this.replaceValue}`;
+    };
 
-    let next: string = value.replace(SENSITIVE_QUERY_VALUE, replaceAssignment);
-    next = next.replace(SENSITIVE_QUERY_VALUE_AFTER_SPACE, replaceAssignment);
+    let next: string = value.replace(QUERY_ASSIGNMENT, replaceAssignment);
+    next = next.replace(QUERY_ASSIGNMENT_AFTER_SPACE, replaceAssignment);
 
     next = next.replace(
       AUTHORIZATION_HEADER_VALUE,
