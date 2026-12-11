@@ -26,8 +26,19 @@ const SENSITIVE_QUERY_NAME: string = [
   'token',
 ].join('|');
 
+/** URL / form shaped: value runs to the next param delimiter. */
 const SENSITIVE_QUERY_VALUE: RegExp = new RegExp(
   `(^|[?&#])(${SENSITIVE_QUERY_NAME})=([^&#]*)`,
+  'gi',
+);
+
+/**
+ * Free-form log lines: allow a space before the name, stop the value at
+ * whitespace so trailing fields stay visible. Optional Bearer/Basic keeps
+ * `authorization=Bearer <token>` fully covered.
+ */
+const SENSITIVE_QUERY_VALUE_AFTER_SPACE: RegExp = new RegExp(
+  `(\\s)(${SENSITIVE_QUERY_NAME})=((?:(?:bearer|basic)\\s+)?[^&#\\s]*)`,
   'gi',
 );
 
@@ -53,10 +64,14 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       return value;
     }
 
-    let next: string = value.replace(
-      SENSITIVE_QUERY_VALUE,
-      (_match: string, prefix: string, name: string): string => `${prefix}${name}=${this.replaceValue}`,
-    );
+    const replaceAssignment = (
+      _match: string,
+      prefix: string,
+      name: string,
+    ): string => `${prefix}${name}=${this.replaceValue}`;
+
+    let next: string = value.replace(SENSITIVE_QUERY_VALUE, replaceAssignment);
+    next = next.replace(SENSITIVE_QUERY_VALUE_AFTER_SPACE, replaceAssignment);
 
     next = next.replace(
       AUTHORIZATION_HEADER_VALUE,

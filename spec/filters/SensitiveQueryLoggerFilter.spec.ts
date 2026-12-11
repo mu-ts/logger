@@ -66,9 +66,30 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ value: input })).toBe(`authorization=${REDACTED}`);
   });
 
+  it('redacts authorization=Bearer through the query delimiter path', () => {
+    const input: string = 'ok=1&authorization=Bearer PLACEHOLDER_TOKEN avid=av_1';
+    expect(filter.redact({ value: input })).toBe(`ok=1&authorization=${REDACTED}`);
+  });
+
+  it('redacts unencoded Token and DPoP schemes through the query delimiter path', () => {
+    expect(filter.redact({ value: 'authorization=Token PLACEHOLDER_TOKEN' })).toBe(
+      `authorization=${REDACTED}`,
+    );
+    expect(filter.redact({ value: '?ok=1&authorization=DPoP PLACEHOLDER_DPOP' })).toBe(
+      `?ok=1&authorization=${REDACTED}`,
+    );
+  });
+
   it('keeps prose that mentions password without a query assignment', () => {
     const value: string = 'Customer asked to reset their password';
     expect(filter.redact({ fieldName: 'msg', value })).toBe(value);
+  });
+
+  it('redacts password= after whitespace in a free-form message', () => {
+    const input: string = 'login failed password=PLACEHOLDER_PASSWORD avid=av_1';
+    expect(filter.redact({ fieldName: 'msg', value: input })).toBe(
+      `login failed password=${REDACTED} avid=av_1`,
+    );
   });
 
   it.each([404, true, null, undefined, { password: 'x' }])(
