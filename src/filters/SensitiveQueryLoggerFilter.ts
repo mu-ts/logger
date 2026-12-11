@@ -19,15 +19,19 @@ const PLACEHOLDER: string = '\u0000REDACTED\u0000';
  * in one, so the name and `\s*=` cannot backtrack against each other.
  * Whitespace around `=` is kept verbatim.
  */
-const QUERY_NAME_AND_VALUE: string = String.raw`([^=?&#]*[^=?&#\s])(\s*=\s*)([^&#]*)`;
-const QUERY_ASSIGNMENT: RegExp = new RegExp(`(^|[?&#])${QUERY_NAME_AND_VALUE}`, 'gi');
+const QUERY_NAME: string = String.raw`([^=?&#]*[^=?&#\s])(\s*=\s*)`;
+const QUERY_ASSIGNMENT: RegExp = new RegExp(`(^|[?&#])${QUERY_NAME}([^&#]*)`, 'gi');
 
 /**
- * A non-sensitive name with spaces is prose (`failed payload=`). Its value is
- * rescanned only after `?&#`; the free-form pass owns a leading
- * `client_secret=` there and stops it at whitespace.
+ * A non-sensitive name with spaces is prose (`failed payload=`). The leading
+ * `name=` chain of its value is read in turn (`client_secret =…`, `api key=…`,
+ * `form=client_secret=…`). A secret there stops at whitespace, after an
+ * optional auth scheme, so trailing text like ` username=alice` survives.
+ * The rest of the value is rescanned only after `?&#`.
  */
-const DELIMITED_QUERY_ASSIGNMENT: RegExp = new RegExp(`([?&#])${QUERY_NAME_AND_VALUE}`, 'gi');
+const PROSE_LEADING_NAME: RegExp = new RegExp(QUERY_NAME, 'y');
+const PROSE_SENSITIVE_VALUE: RegExp = /(?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*/iy;
+const DELIMITED_QUERY_ASSIGNMENT: RegExp = new RegExp(`([?&#])${QUERY_NAME}([^&#]*)`, 'gi');
 
 /**
  * Free-form Authorization with optional auth schemes (incl. Token / DPoP).
@@ -77,10 +81,30 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       assigned: string,
     ): string => {
       if (!isSensitiveQueryParamName(name)) {
-        const nested: RegExp = /\s/.test(name) ? DELIMITED_QUERY_ASSIGNMENT : QUERY_ASSIGNMENT;
-        return `${prefix}${name}${equals}${assigned.replace(nested, replaceQueryAssignment)}`;
+        const nested: string = /\s/.test(name)
+          ? redactProseValue(assigned)
+          : assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment);
+        return `${prefix}${name}${equals}${nested}`;
       }
       return `${prefix}${name}${equals}${PLACEHOLDER}`;
+    };
+
+    const redactProseValue = (assigned: string): string => {
+      PROSE_LEADING_NAME.lastIndex = 0;
+      let lead: RegExpExecArray | null = PROSE_LEADING_NAME.exec(assigned);
+      while (lead !== null) {
+        if (isSensitiveQueryParamName(lead[1])) {
+          const valueStart: number = PROSE_LEADING_NAME.lastIndex;
+          PROSE_SENSITIVE_VALUE.lastIndex = valueStart;
+          const [secret = '']: string[] = PROSE_SENSITIVE_VALUE.exec(assigned) ?? [];
+          const rest: string = assigned
+            .slice(valueStart + secret.length)
+            .replace(DELIMITED_QUERY_ASSIGNMENT, replaceQueryAssignment);
+          return `${assigned.slice(0, valueStart)}${PLACEHOLDER}${rest}`;
+        }
+        lead = PROSE_LEADING_NAME.exec(assigned);
+      }
+      return assigned.replace(DELIMITED_QUERY_ASSIGNMENT, replaceQueryAssignment);
     };
 
     const replaceAuthorizationSpace = (
