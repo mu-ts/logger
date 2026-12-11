@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [4.0.0-beta.14] — 2026-12-11
+
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Fixed
+
+- Org `SensitiveQueryLoggerFilter` (#53): nested free-form secrets no longer leave a duplicate `>>> REDACTED <<<` in the output. Nested secrets after `?` / `&` / `#` in prose are rescanned. Spaced compound query names (for example `api key=` / `login password =`) redact without quadratic whitespace collapse. Base64 padding (`==`) no longer fail-opens free-form value scans across the equals.
+
+### Docs
+
+- Pin guidance and modernization plan tip track `4.0.0-beta.14`.
+
 ## [4.0.0-beta.13] — 2026-12-10
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
