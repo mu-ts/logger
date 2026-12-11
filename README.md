@@ -188,7 +188,7 @@ For arrays, log the count. Put large or sensitive-adjacent bodies behind `isTrac
 
 ## Register filters
 
-Org filters load automatically the first time you call `LoggerService.named()` or `registerFilter()`. You do not need to register `CreditCardLoggerFilter` or `SensitiveNameLoggerFilter` yourself unless you want extras.
+Org filters load automatically the first time you call `LoggerService.named()` or `registerFilter()`. You do not need to register `CreditCardLoggerFilter`, `SensitiveNameLoggerFilter`, or `SensitiveQueryLoggerFilter` yourself unless you want extras.
 
 ```ts
 import { LoggerService } from '@mu-ts/logger';
@@ -201,7 +201,9 @@ LoggerService.registerFilter(myCustomFilter);
 
 `SensitiveNameLoggerFilter` redacts a value when the field name looks like `password`, `secret`, `token`, `cardNumber`, or another name on its denylist.
 
-You can pass extra filters as the second argument to `LoggerService.named()`. Those filters are merged with the org defaults. Org CreditCard and SensitiveName filters always apply. Passing `[]` does not disable them.
+`SensitiveQueryLoggerFilter` rewrites credential-bearing query parameter values (`password=`, `access_token=`, `apiKey=`, …) and `Authorization` Bearer/Basic tokens inside string leaves. Host and path stay visible.
+
+You can pass extra filters as the second argument to `LoggerService.named()`. Those filters are merged with the org defaults. Org CreditCard, SensitiveName, and SensitiveQuery filters always apply. Passing `[]` does not disable them.
 
 After the first `named()` call for a logger name, later calls cannot change filters or adornments. They may still change the level. A second call that passes filters or adornments throws.
 
