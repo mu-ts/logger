@@ -13,8 +13,16 @@ const REDACTED: string = '>>> REDACTED <<<';
 const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#\s]+)=([^&#]*)/gi;
 
 /**
+ * Free-form Authorization with optional auth schemes (incl. Token / DPoP).
+ * Kept separate so token|dpop scheme swallow cannot eat a later secret after
+ * a non-sensitive name like token_type or grant.
+ */
+const AFTER_SPACE_AUTHORIZATION: RegExp
+  = /(\s)(authorization)=((?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*)/gi;
+
+/**
  * Free-form log lines: space before the name, value stops at whitespace.
- * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
+ * Optional Bearer/Basic only (not token/dpop) for non-authorization names.
  * Nested `?secret=` is left to QUERY_ASSIGNMENT on the full string.
  * Other embedded assignments (e.g. `payload=client_secret=…`) are rescanned.
  */
@@ -55,12 +63,22 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       return `${prefix}${name}=${this.replaceValue}`;
     };
 
+    const replaceAuthorizationSpace = (
+      _match: string,
+      prefix: string,
+      name: string,
+    ): string => `${prefix}${name}=${this.replaceValue}`;
+
     const replaceSpaceAssignment = (
       match: string,
       prefix: string,
       name: string,
       assigned: string,
     ): string => {
+      // Authorization free-form is handled by AFTER_SPACE_AUTHORIZATION first.
+      if (name.toLowerCase() === 'authorization') {
+        return match;
+      }
       if (isSensitiveQueryParamName(name)) {
         return `${prefix}${name}=${this.replaceValue}`;
       }
@@ -73,6 +91,7 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
     };
 
     let next: string = value.replace(QUERY_ASSIGNMENT, replaceQueryAssignment);
+    next = next.replace(AFTER_SPACE_AUTHORIZATION, replaceAuthorizationSpace);
     next = next.replace(QUERY_ASSIGNMENT_AFTER_SPACE, replaceSpaceAssignment);
 
     next = next.replace(

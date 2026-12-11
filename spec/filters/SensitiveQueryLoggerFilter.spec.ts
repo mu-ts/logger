@@ -163,6 +163,25 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it('redacts free-form authorization=Token and DPoP without swallowing later secrets', () => {
+    expect(filter.redact({ value: 'hdr authorization=Token PLACEHOLDER_TOKEN ok=1' })).toBe(
+      `hdr authorization=${REDACTED} ok=1`,
+    );
+    expect(filter.redact({ value: 'hdr authorization=DPoP PLACEHOLDER_DPOP ok=1' })).toBe(
+      `hdr authorization=${REDACTED} ok=1`,
+    );
+    expect(filter.redact({ value: 'issued token_type=DPoP access_token=PLACEHOLDER_AT' })).toBe(
+      `issued token_type=DPoP access_token=${REDACTED}`,
+    );
+  });
+
+  it('redacts embedded secrets even when the outer value also contains ?', () => {
+    const input: string = 'note see?docs payload=client_secret=PLACEHOLDER_SECRET';
+    expect(filter.redact({ value: input })).toBe(
+      `note see?docs payload=client_secret=${REDACTED}`,
+    );
+  });
+
   it('keeps grant_type=password as a non-sensitive name with password as the value', () => {
     const input: string = 'grant_type=password&username=alice&password=PLACEHOLDER_PASSWORD';
     expect(filter.redact({ fieldName: 'body', value: input })).toBe(
