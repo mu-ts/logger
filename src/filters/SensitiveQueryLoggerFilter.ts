@@ -5,22 +5,21 @@ const REDACTED: string = '>>> REDACTED <<<';
 
 /**
  * URL / form shaped: any assignment; name gate decides redaction.
- * Values stop at `&`, `#`, or whitespace so trailing prose stays visible.
- * A raw `?` inside a secret is still consumed. Optional Bearer/Basic covers
- * `authorization=Bearer <token>`. Non-sensitive values are rescanned for nested
- * `?secret=`. Names cannot contain whitespace.
+ * Sensitive values run to `&` or `#` (raw `?` inside a secret stays covered).
+ * Non-sensitive values are rescanned so a nested `?secret=` or a leading
+ * `client_secret=` inside the value is still found.
+ * Names cannot contain whitespace.
  */
-const QUERY_ASSIGNMENT: RegExp
-  = /(^|[?&#])([^=?&#\s]+)=((?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*)/gi;
+const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#\s]+)=([^&#]*)/gi;
 
 /**
  * Free-form log lines: space before the name, value stops at whitespace.
- * Optional auth schemes keep `authorization=Bearer <token>` fully covered.
- * Nested `?secret=` is left to QUERY_ASSIGNMENT on the full string; this pass
- * only redacts when the name itself is sensitive.
+ * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
+ * Nested `?secret=` is left to QUERY_ASSIGNMENT on the full string.
+ * Other embedded assignments (e.g. `payload=client_secret=…`) are rescanned.
  */
 const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
-  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*)/gi;
+  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
 
 /**
  * Header-shaped Authorization lines (`Authorization: Bearer …`).
@@ -60,11 +59,17 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       match: string,
       prefix: string,
       name: string,
+      assigned: string,
     ): string => {
-      if (!isSensitiveQueryParamName(name)) {
+      if (isSensitiveQueryParamName(name)) {
+        return `${prefix}${name}=${this.replaceValue}`;
+      }
+      // Nested ?secret= was already handled by QUERY_ASSIGNMENT on the full string.
+      // Re-matching here truncates at spaces inside >>> REDACTED <<< and duplicates it.
+      if (assigned.includes('?')) {
         return match;
       }
-      return `${prefix}${name}=${this.replaceValue}`;
+      return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment)}`;
     };
 
     let next: string = value.replace(QUERY_ASSIGNMENT, replaceQueryAssignment);

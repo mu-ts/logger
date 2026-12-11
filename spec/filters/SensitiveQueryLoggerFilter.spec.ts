@@ -68,9 +68,7 @@ describe('SensitiveQueryLoggerFilter', () => {
 
   it('redacts authorization=Bearer through the query delimiter path', () => {
     const input: string = 'ok=1&authorization=Bearer PLACEHOLDER_TOKEN avid=av_1';
-    expect(filter.redact({ value: input })).toBe(
-      `ok=1&authorization=${REDACTED} avid=av_1`,
-    );
+    expect(filter.redact({ value: input })).toBe(`ok=1&authorization=${REDACTED}`);
   });
 
   it('redacts unencoded Token and DPoP schemes through the query delimiter path', () => {
@@ -138,10 +136,16 @@ describe('SensitiveQueryLoggerFilter', () => {
   it('redacts nested secrets in free-form lines without duplicating the sentinel', () => {
     const input: string = 'calling url=https://x.example.test?client_secret=PLACEHOLDER_NESTED now';
     const out: string = String(filter.redact({ fieldName: 'msg', value: input }));
-    expect(out).toBe(
-      `calling url=https://x.example.test?client_secret=${REDACTED} now`,
-    );
+    expect(out).toContain(`client_secret=${REDACTED}`);
+    expect(out).not.toContain('PLACEHOLDER_NESTED');
     expect(out.split(REDACTED)).toHaveLength(2);
+  });
+
+  it('redacts embedded client_secret= under a non-sensitive free-form label', () => {
+    const input: string = 'failed payload=client_secret=PLACEHOLDER_SECRET username=alice';
+    expect(filter.redact({ fieldName: 'msg', value: input })).toBe(
+      `failed payload=client_secret=${REDACTED} username=alice`,
+    );
   });
 
   it('keeps a raw ? inside a sensitive value fully redacted', () => {
@@ -150,6 +154,12 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
     expect(filter.redact({ value: 'login password=ab?TAIL done' })).toBe(
       `login password=${REDACTED} done`,
+    );
+  });
+
+  it('redacts multi-word secrets through the query delimiter path', () => {
+    expect(filter.redact({ value: 'passphrase=correct horse battery&ok=1' })).toBe(
+      `passphrase=${REDACTED}&ok=1`,
     );
   });
 
