@@ -4,14 +4,20 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Changed
+## [4.0.0-beta.13] — 2026-12-10
 
-- `removeComments` is `false` so `@deprecated` JSDoc on `Logger.start` / `Logger.stop` and the decorators ships in published `.d.ts` files for IDE consumers.
+Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
+
+### Fixed
+
+- `buildStatement` / `safeFieldString` no longer throw when a logged value’s `toString` getter is hostile (#46).
+- Org `SensitiveQueryLoggerFilter` redacts credential query/form params and Authorization Bearer/Basic tokens in string leaves (#47). Space-prefixed free-form assignments are covered (#50). Query names normalize against the shared SensitiveName set (plus Amz presign params); nested `?secret=` inside non-sensitive values is rescanned (#51).
+- Published `.d.ts` keeps `@deprecated` on `Logger.start` / `Logger.stop` and the decorators (`removeComments: false`) (#49).
 
 ### Docs
 
 - `@inOut`, `@duration`, and `Logger.start` / `Logger.stop` stay deprecated in 4.0 and are planned for **removal in 5.0**. Prefer sparse INFO and `MUTS.metrics()`.
-- `Logger` interface JSDoc no longer points callers at `@duration`.
+- `Logger` interface JSDoc no longer points callers at `@duration` (#48).
 
 ## [4.0.0-beta.12] — 2026-12-05
 
