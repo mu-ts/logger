@@ -22,15 +22,16 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
  * Entry and exit lines carry metadata only (`func`, `clazz`, `msg`, `argCount`).
  * Argument and result values are never logged.
  *
- * @deprecated Removed from the recommended surface in 4.0. Use sparse INFO or metrics
- * instead. Entry and exit ceremony is still an antipattern on integration paths.
+ * @deprecated Removed from the recommended surface in 4.0. Planned removal in 5.0.
+ * Use sparse INFO or metrics instead. Entry and exit ceremony is an antipattern
+ * on integration paths.
  *
  * @param config of this inOut logging statement.
  */
 export function inOut(config?: { atLevel?: LogLevelString }) {
   warnDeprecatedOnce(
     'inOut',
-    '@mu-ts/logger: @inOut is deprecated in 4.0. Use sparse INFO or metrics.',
+    '@mu-ts/logger: @inOut is deprecated in 4.0 and planned for removal in 5.0. Use sparse INFO or metrics.',
   );
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;

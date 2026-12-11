@@ -34,7 +34,7 @@ Keep named loggers, the `LOG_LEVEL` grammar, filters, object-level config, and a
 
 Challenge the rest.
 
-Factory ceremony becomes `MUTS` sugar. The pretty-print default becomes compact JSON. `@inOut` is an antipattern in integration and production. 4.x may break callers. Document each break. Keep `LoggerService.named()` as a thin alias to `MUTS.logger` for one major, then delete it. Do not grow a second permanent API.
+Factory ceremony becomes `MUTS` sugar. The pretty-print default becomes compact JSON. `@inOut` is an antipattern in integration and production. 4.x may break callers. Document each break. Keep `LoggerService.named()` as a thin alias to `MUTS.logger` for one major, then delete it. Keep `@inOut`, `@duration`, and `Logger.start` / `Logger.stop` deprecated through 4.x and remove them in **5.0**. Do not grow a second permanent API.
 
 ## Four signals, two ship in 4.0
 

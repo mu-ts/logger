@@ -46,10 +46,16 @@ export class ConsoleLogger implements Logger {
     });
   }
 
+  /**
+   * @deprecated Planned removal in 5.0. Prefer `MUTS.metrics()` for timing.
+   */
   public start(label: string): void {
     console.time(`${this.name}.${label}`);
   }
 
+  /**
+   * @deprecated Planned removal in 5.0. Prefer `MUTS.metrics()` for timing.
+   */
   public stop(label: string): void {
     console.timeEnd(`${this.name}.${label}`);
   }

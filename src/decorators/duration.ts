@@ -12,13 +12,13 @@ import { warnDeprecatedOnce } from './deprecation';
  * one is found, it is used, otherwise a logger is created under the name
  * of the parent.
  *
- * @deprecated Removed from the recommended surface in 4.0. Use metrics for timing
- * instead of per-method console.time.
+ * @deprecated Removed from the recommended surface in 4.0. Planned removal in 5.0.
+ * Use `MUTS.metrics()` for timing instead of per-method `console.time`.
  */
 export function duration() {
   warnDeprecatedOnce(
     'duration',
-    '@mu-ts/logger: @duration is deprecated in 4.0. Use metrics for timing instead.',
+    '@mu-ts/logger: @duration is deprecated in 4.0 and planned for removal in 5.0. Use MUTS.metrics() for timing instead.',
   );
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;
@@ -27,6 +27,7 @@ export function duration() {
     const method = descriptor.value as (...args: unknown[]) => unknown;
 
     descriptor.value = function (...args: unknown[]) {
+      /* eslint-disable sonarjs/deprecation -- @duration is itself deprecated and wraps start/stop until 5.0 */
       decoratorLogger.start(`${String(propertyKey)}`);
       let result: unknown = method.apply(this, args);
 
@@ -42,6 +43,7 @@ export function duration() {
       } else {
         decoratorLogger.stop(`${String(propertyKey)}`);
       }
+      /* eslint-enable sonarjs/deprecation */
 
       return result;
     };
