@@ -9,7 +9,7 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
     "preserveConstEnums": true,
-    "removeComments": true,
+    "removeComments": false,
     "strictPropertyInitialization": false
   },
   "include": ["./src/**/*.ts", "vitest.config.mts"],

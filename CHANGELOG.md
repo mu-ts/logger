@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `removeComments` is `false` so `@deprecated` JSDoc on `Logger.start` / `Logger.stop` and the decorators ships in published `.d.ts` files for IDE consumers.
+
 ### Docs
 
 - `@inOut`, `@duration`, and `Logger.start` / `Logger.stop` stay deprecated in 4.0 and are planned for **removal in 5.0**. Prefer sparse INFO and `MUTS.metrics()`.
