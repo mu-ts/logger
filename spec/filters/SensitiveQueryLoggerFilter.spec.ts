@@ -133,12 +133,16 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
-  it('redacts nested secrets in free-form lines without duplicating the sentinel', () => {
-    const input: string = 'calling url=https://x.example.test?client_secret=PLACEHOLDER_NESTED now';
+  it.each([
+    'calling url=https://x.example.test?client_secret=PLACEHOLDER_NESTED now',
+    'hdr authorization=https://x.example.test?client_secret=PLACEHOLDER_NESTED now',
+    'login password=x?client_secret=PLACEHOLDER_NESTED now',
+  ])('redacts nested secrets in free-form %j with one intact sentinel', (input: string) => {
     const out: string = String(filter.redact({ fieldName: 'msg', value: input }));
-    expect(out).toContain(`client_secret=${REDACTED}`);
     expect(out).not.toContain('PLACEHOLDER_NESTED');
-    expect(out.split(REDACTED)).toHaveLength(2);
+    const outside: string[] = out.split(REDACTED);
+    expect(outside).toHaveLength(2);
+    expect(outside.join('')).not.toContain('REDACTED');
   });
 
   it('redacts embedded client_secret= under a non-sensitive free-form label', () => {

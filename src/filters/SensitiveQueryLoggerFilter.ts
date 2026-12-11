@@ -4,6 +4,13 @@ import { isSensitiveQueryParamName } from './sensitiveNames';
 const REDACTED: string = '>>> REDACTED <<<';
 
 /**
+ * Emitted by every pass and swapped for REDACTED once at the end.
+ * Must contain no whitespace and none of `=?&#`, so later whitespace-delimited
+ * passes keep an earlier redaction whole instead of splitting it.
+ */
+const PLACEHOLDER: string = '\u0000REDACTED\u0000';
+
+/**
  * URL / form shaped: any assignment; name gate decides redaction.
  * Sensitive values run to `&` or `#` (raw `?` inside a secret stays covered).
  * Non-sensitive values are rescanned so a nested `?secret=` or a leading
@@ -23,8 +30,8 @@ const AFTER_SPACE_AUTHORIZATION: RegExp
 /**
  * Free-form log lines: space before the name, value stops at whitespace.
  * Optional Bearer/Basic only (not token/dpop) for non-authorization names.
- * Nested `?secret=` is left to QUERY_ASSIGNMENT on the full string.
- * Other embedded assignments (e.g. `payload=client_secret=…`) are rescanned.
+ * Non-sensitive values are rescanned with QUERY_ASSIGNMENT, so embedded
+ * assignments (e.g. `payload=form=client_secret=…`) are found at any depth.
  */
 const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
   = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
@@ -60,52 +67,23 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       if (!isSensitiveQueryParamName(name)) {
         return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment)}`;
       }
-      return `${prefix}${name}=${this.replaceValue}`;
+      return `${prefix}${name}=${PLACEHOLDER}`;
     };
 
     const replaceAuthorizationSpace = (
-      match: string,
+      _match: string,
       prefix: string,
       name: string,
-      assigned: string,
-    ): string => {
-      // Query pass may already have redacted a nested secret inside this value.
-      if (assigned.includes(REDACTED) || assigned.includes('>>>')) {
-        return match;
-      }
-      return `${prefix}${name}=${this.replaceValue}`;
-    };
+    ): string => `${prefix}${name}=${PLACEHOLDER}`;
 
     const replaceSpaceAssignment = (
-      match: string,
+      _match: string,
       prefix: string,
       name: string,
       assigned: string,
     ): string => {
-      // Authorization free-form is handled by AFTER_SPACE_AUTHORIZATION first.
-      if (name.toLowerCase() === 'authorization') {
-        return match;
-      }
       if (isSensitiveQueryParamName(name)) {
-        return `${prefix}${name}=${this.replaceValue}`;
-      }
-      // Always redact a leading embedded assignment (payload=client_secret=…).
-      const withLeading: string = assigned.replace(
-        /^([^=?&#\s]+)=([^&#]*)/,
-        (inner: string, nestedName: string): string => {
-          if (!isSensitiveQueryParamName(nestedName)) {
-            return inner;
-          }
-          return `${nestedName}=${this.replaceValue}`;
-        },
-      );
-      if (withLeading !== assigned) {
-        return `${prefix}${name}=${withLeading}`;
-      }
-      // Nested ?secret= was already handled by QUERY_ASSIGNMENT on the full string.
-      // Re-matching here truncates at spaces inside >>> REDACTED <<< and duplicates it.
-      if (assigned.includes('?')) {
-        return match;
+        return `${prefix}${name}=${PLACEHOLDER}`;
       }
       return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment)}`;
     };
@@ -123,9 +101,9 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
         openQuote: string,
         scheme: string,
         _token: string,
-      ): string => `${prefix}${label}${openQuote}${scheme}${this.replaceValue}`,
+      ): string => `${prefix}${label}${openQuote}${scheme}${PLACEHOLDER}`,
     );
 
-    return next;
+    return next.replaceAll(PLACEHOLDER, this.replaceValue);
   }
 }
