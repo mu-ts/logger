@@ -108,6 +108,26 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ value: input })).toBe(input);
   });
 
+  it('keeps a Bearer scheme and its token covered for a sensitive free-form name', () => {
+    expect(filter.redact({ value: 'login password=Bearer SECRETTOK' })).toBe(
+      `login password=${REDACTED}`,
+    );
+  });
+
+  it.each([
+    ['issued token_type = Bearer access_token=SECRET', `issued token_type = Bearer access_token=${REDACTED}`],
+    ['issued token_type=Bearer access_token=SECRET', `issued token_type=Bearer access_token=${REDACTED}`],
+    ['x auth = Bearer access_token=SECRET y', `x auth = Bearer access_token=${REDACTED} y`],
+    ['x auth= Bearer access_token=SECRET', `x auth= Bearer access_token=${REDACTED}`],
+    ['x grant = Basic client_secret=SECRET', `x grant = Basic client_secret=${REDACTED}`],
+    ['x token_type = Bearer password =SECRET', `x token_type = Bearer password =${REDACTED}`],
+    ['x token_type = Bearer client_secret= SECRET', `x token_type = Bearer client_secret= ${REDACTED}`],
+    ['x token_type=Bearer password=Bearer SECRET', `x token_type=Bearer password=${REDACTED}`],
+    ['x note = password = SECRET', `x note = password = ${REDACTED}`],
+  ])('redacts a secret that follows a non-sensitive free-form value %j', (input: string, expected: string) => {
+    expect(filter.redact({ value: input })).toBe(expected);
+  });
+
   it.each([
     ['x-api-key', 'https://api.example.test/x?x-api-key=PLACEHOLDER_X_API_KEY&ok=1'],
     ['client-secret', 'https://api.example.test/x?client-secret=PLACEHOLDER_CLIENT_SECRET&ok=1'],
