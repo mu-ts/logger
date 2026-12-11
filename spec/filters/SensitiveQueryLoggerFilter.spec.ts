@@ -68,7 +68,9 @@ describe('SensitiveQueryLoggerFilter', () => {
 
   it('redacts authorization=Bearer through the query delimiter path', () => {
     const input: string = 'ok=1&authorization=Bearer PLACEHOLDER_TOKEN avid=av_1';
-    expect(filter.redact({ value: input })).toBe(`ok=1&authorization=${REDACTED}`);
+    expect(filter.redact({ value: input })).toBe(
+      `ok=1&authorization=${REDACTED} avid=av_1`,
+    );
   });
 
   it('redacts unencoded Token and DPoP schemes through the query delimiter path', () => {
@@ -131,6 +133,15 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ fieldName: 'url', value: input })).toBe(
       `https://app.example.test/cb?redirect=https://idp.example.test/oauth?client_secret=${REDACTED}&ok=1`,
     );
+  });
+
+  it('redacts nested secrets in free-form lines without duplicating the sentinel', () => {
+    const input: string = 'calling url=https://x.example.test?client_secret=PLACEHOLDER_NESTED now';
+    const out: string = String(filter.redact({ fieldName: 'msg', value: input }));
+    expect(out).toBe(
+      `calling url=https://x.example.test?client_secret=${REDACTED} now`,
+    );
+    expect(out.split(REDACTED)).toHaveLength(2);
   });
 
   it('keeps a raw ? inside a sensitive value fully redacted', () => {

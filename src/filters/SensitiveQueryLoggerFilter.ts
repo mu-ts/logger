@@ -5,17 +5,22 @@ const REDACTED: string = '>>> REDACTED <<<';
 
 /**
  * URL / form shaped: any assignment; name gate decides redaction.
- * Sensitive values run to `&` or `#` because a raw `?` is legal inside them.
- * Non-sensitive values are rescanned so a nested `?secret=` is still found.
+ * Values stop at `&`, `#`, or whitespace so trailing prose stays visible.
+ * A raw `?` inside a secret is still consumed. Optional Bearer/Basic covers
+ * `authorization=Bearer <token>`. Non-sensitive values are rescanned for nested
+ * `?secret=`. Names cannot contain whitespace.
  */
-const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^&#]*)/gi;
+const QUERY_ASSIGNMENT: RegExp
+  = /(^|[?&#])([^=?&#\s]+)=((?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*)/gi;
 
 /**
  * Free-form log lines: space before the name, value stops at whitespace.
- * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
+ * Optional auth schemes keep `authorization=Bearer <token>` fully covered.
+ * Nested `?secret=` is left to QUERY_ASSIGNMENT on the full string; this pass
+ * only redacts when the name itself is sensitive.
  */
 const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
-  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
+  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*)/gi;
 
 /**
  * Header-shaped Authorization lines (`Authorization: Bearer …`).
@@ -39,20 +44,31 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       return value;
     }
 
-    const replaceAssignment = (
+    const replaceQueryAssignment = (
       _match: string,
       prefix: string,
       name: string,
       assigned: string,
     ): string => {
       if (!isSensitiveQueryParamName(name)) {
-        return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceAssignment)}`;
+        return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment)}`;
       }
       return `${prefix}${name}=${this.replaceValue}`;
     };
 
-    let next: string = value.replace(QUERY_ASSIGNMENT, replaceAssignment);
-    next = next.replace(QUERY_ASSIGNMENT_AFTER_SPACE, replaceAssignment);
+    const replaceSpaceAssignment = (
+      match: string,
+      prefix: string,
+      name: string,
+    ): string => {
+      if (!isSensitiveQueryParamName(name)) {
+        return match;
+      }
+      return `${prefix}${name}=${this.replaceValue}`;
+    };
+
+    let next: string = value.replace(QUERY_ASSIGNMENT, replaceQueryAssignment);
+    next = next.replace(QUERY_ASSIGNMENT_AFTER_SPACE, replaceSpaceAssignment);
 
     next = next.replace(
       AUTHORIZATION_HEADER_VALUE,
