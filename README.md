@@ -266,7 +266,7 @@ npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not
 
 `@inOut`, `@duration`, and `Logger.start` / `Logger.stop` are **deprecated**. They stay exported in 4.0 so existing callers can migrate. They are planned for **removal in 5.0**. Do not use them on integration or production paths.
 
-The first factory call of each decorator warns once per process. `start` / `stop` have no runtime warn; TypeScript `@deprecated` marks them in the IDE.
+The first factory call of each decorator warns once per process. `start` / `stop` have no runtime warn; their TypeScript `@deprecated` JSDoc ships in the published `.d.ts` so IDEs flag call sites.
 
 Entry and exit logging from `@inOut` defaults to `debug` and writes metadata only (`func`, `clazz`, `msg`, `argCount`). Argument and result values are not logged. [Logging standards v2](docs/logging-standards-v2.md) still drops that ceremony. Use sparse INFO instead.
 
