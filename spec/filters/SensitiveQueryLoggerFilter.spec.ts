@@ -92,6 +92,39 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it.each([
+    ['x-api-key', 'https://api.example.test/x?x-api-key=PLACEHOLDER_X_API_KEY&ok=1'],
+    ['client-secret', 'https://api.example.test/x?client-secret=PLACEHOLDER_CLIENT_SECRET&ok=1'],
+    ['pwd', 'https://api.example.test/x?pwd=PLACEHOLDER_PWD&ok=1'],
+    ['pass', 'https://api.example.test/x?pass=PLACEHOLDER_PASS&ok=1'],
+    ['pw', 'https://api.example.test/x?pw=PLACEHOLDER_PW&ok=1'],
+    ['auth_token', 'https://api.example.test/x?auth_token=PLACEHOLDER_AUTH_TOKEN&ok=1'],
+    ['private_key', 'https://api.example.test/x?private_key=PLACEHOLDER_PRIVATE_KEY&ok=1'],
+    ['user_password', 'https://api.example.test/x?user_password=PLACEHOLDER_USER_PASSWORD&ok=1'],
+    [
+      'X-Amz-Security-Token',
+      'https://s3.example.test/o?X-Amz-Security-Token=PLACEHOLDER_AMZ_TOKEN&ok=1',
+    ],
+    [
+      'X-Amz-Credential',
+      'https://s3.example.test/o?X-Amz-Credential=PLACEHOLDER_AMZ_CRED&ok=1',
+    ],
+    [
+      'X-Amz-Signature',
+      'https://s3.example.test/o?X-Amz-Signature=PLACEHOLDER_AMZ_SIG&ok=1',
+    ],
+  ])('redacts normalized query name %s under url/msg/message', (name: string, input: string) => {
+    const expected: string = input.replace(new RegExp(`${name}=[^&]+`, 'i'), `${name}=${REDACTED}`);
+    for (const fieldName of ['url', 'msg', 'message'] as const) {
+      expect(filter.redact({ fieldName, value: input })).toBe(expected);
+    }
+  });
+
+  it('leaves bare key= query values intact', () => {
+    const input: string = 'https://api.example.test/x?key=foreign_id&ok=1';
+    expect(filter.redact({ fieldName: 'url', value: input })).toBe(input);
+  });
+
   it.each([404, true, null, undefined, { password: 'x' }])(
     'leaves non-string value %j unchanged',
     (value: unknown) => {
