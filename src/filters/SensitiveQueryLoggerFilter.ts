@@ -3,15 +3,19 @@ import { isSensitiveQueryParamName } from './sensitiveNames';
 
 const REDACTED: string = '>>> REDACTED <<<';
 
-/** URL / form shaped: any assignment; name gate decides redaction. Value to next param delimiter. */
-const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^&#]*)/gi;
+/**
+ * URL / form shaped: any assignment; name gate decides redaction.
+ * Values stop at `&`, `#`, or `?` so a nested `?secret=` is scanned separately
+ * instead of being swallowed by a non-sensitive outer value.
+ */
+const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^?&#]*)/gi;
 
 /**
- * Free-form log lines: space before the name, value stops at whitespace.
+ * Free-form log lines: space before the name, value stops at whitespace or `?`.
  * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
  */
 const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
-  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
+  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^?&#\s]*)/gi;
 
 /**
  * Header-shaped Authorization lines (`Authorization: Bearer …`).

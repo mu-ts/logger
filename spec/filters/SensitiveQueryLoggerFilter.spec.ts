@@ -125,6 +125,21 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ fieldName: 'url', value: input })).toBe(input);
   });
 
+  it('redacts nested query secrets inside a non-sensitive outer value', () => {
+    const input: string
+      = 'https://app.example.test/cb?redirect=https://idp.example.test/oauth?client_secret=PLACEHOLDER_NESTED&ok=1';
+    expect(filter.redact({ fieldName: 'url', value: input })).toBe(
+      `https://app.example.test/cb?redirect=https://idp.example.test/oauth?client_secret=${REDACTED}&ok=1`,
+    );
+  });
+
+  it('keeps grant_type=password as a non-sensitive name with password as the value', () => {
+    const input: string = 'grant_type=password&username=alice&password=PLACEHOLDER_PASSWORD';
+    expect(filter.redact({ fieldName: 'body', value: input })).toBe(
+      `grant_type=password&username=alice&password=${REDACTED}`,
+    );
+  });
+
   it.each([404, true, null, undefined, { password: 'x' }])(
     'leaves non-string value %j unchanged',
     (value: unknown) => {
