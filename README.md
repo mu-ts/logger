@@ -15,7 +15,7 @@ Requires Node `^24.0.0 || >=26`. Node 24 is the floor and the primary runtime. N
 **4.x beta (this branch):** install an exact prerelease. Do not float on `@beta` alone in canaries:
 
 ```bash
-npm install -E @mu-ts/logger@4.0.0-beta.13
+npm install -E @mu-ts/logger@4.0.0-beta.14
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for breaking changes vs 3.2.3 and the promote checklist.

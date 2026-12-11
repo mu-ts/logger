@@ -55,7 +55,7 @@ This is not a TLA+ model. Do not use `/statechart` for this check.
 
 Last confirmed that this verification describes the code:
 
-`v4-beta` tip / `@mu-ts/logger@4.0.0-beta.13` (pin the published beta SHA after release).
+`v4-beta` tip / `@mu-ts/logger@4.0.0-beta.14` (pin the published beta SHA after release).
 
 Move this sync commit forward only after you confirm the harness still describes
 the covered functions at the new commit (read the files; do not move it only
