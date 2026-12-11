@@ -59,7 +59,16 @@ function leaks(output) {
 }
 
 function buildCases() {
-  const prefixes = ['', 'note ', 'issued ', 'x ', 'calling '];
+  const prefixes = [
+    '',
+    'note ',
+    'issued ',
+    'x ',
+    'calling ',
+    'https://h.example.test/x?',
+    'https://h.example.test/x?ok=1&',
+    'https://h.example.test/x#',
+  ];
   const names = [
     'password',
     'client_secret',
@@ -70,6 +79,10 @@ function buildCases() {
     'payload',
     'grant',
     'count',
+    'api key',
+    'private key',
+    'account number',
+    'security code',
   ];
   const spacings = ['=', ' =', '= ', ' = ', '\t=\t'];
   const values = [
@@ -106,6 +119,11 @@ function buildCases() {
     `login password=Bearer ${marker}`,
     `count = 3`,
     `Authorization: Bearer ${marker}`,
+    `api key=${marker}`,
+    `?api key=${marker}`,
+    `private key=${marker}`,
+    `account number=${marker}`,
+    `security code=${marker}`,
   ]) {
     cases.add(hand);
   }

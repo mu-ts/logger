@@ -103,6 +103,18 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ value: input })).toBe(expected);
   });
 
+  it.each([
+    ['api key=SECRET1', `api key=${REDACTED}`],
+    ['?api key=SECRET2', `?api key=${REDACTED}`],
+    ['https://h/x?ok=1&api key=SECRET3&page=2', `https://h/x?ok=1&api key=${REDACTED}&page=2`],
+    ['https://h/x#api key=SECRET4', `https://h/x#api key=${REDACTED}`],
+    ['private key=SECRET5', `private key=${REDACTED}`],
+    ['account number=SECRET6', `account number=${REDACTED}`],
+    ['security code = SECRET7', `security code = ${REDACTED}`],
+  ])('redacts spaced compound query name %j', (input: string, expected: string) => {
+    expect(filter.redact({ value: input })).toBe(expected);
+  });
+
   it('keeps spaced = text intact for non-sensitive names', () => {
     const input: string = 'retry count = 3 at ?page =2&sort= asc';
     expect(filter.redact({ value: input })).toBe(input);
