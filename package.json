@@ -19,6 +19,7 @@
     "clean-all": "rm -rf lib coverage *.tgz node_modules",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:query-filter-diff": "node .cursor/skills/verify-logger-query-filter/check.cjs",
     "lint": "eslint --quiet .",
     "lint-all": "eslint .",
     "lint-fix": "eslint --fix --quiet .",
