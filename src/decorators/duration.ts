@@ -1,6 +1,15 @@
 import { Logger, LoggerConfig, LoggerService } from '../index';
 import { warnDeprecatedOnce } from './deprecation';
 
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null
+    && value !== undefined
+    && (typeof value === 'object' || typeof value === 'function')
+    && typeof (value as PromiseLike<unknown>).then === 'function'
+  );
+}
+
 /**
  * Prints out the amount of time a function takes to execute.
  *
@@ -35,8 +44,8 @@ export function duration() {
        * Duck typing to check if the response is a promise. In the case a promise is returned we want
        * to know when the promise value is resolved.
        */
-      if ((typeof result === 'function' || typeof result === 'object') && typeof (result as Promise<unknown>).then === 'function') {
-        result = (result as Promise<unknown>).then((resolvedValue: unknown) => {
+      if (isThenable(result)) {
+        result = Promise.resolve(result).then((resolvedValue: unknown) => {
           decoratorLogger.stop(`${String(propertyKey)}`);
           return resolvedValue;
         });

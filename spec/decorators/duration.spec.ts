@@ -109,4 +109,22 @@ describe('@duration', () => {
     expect(statements[1]).toHaveProperty('params');
     expect(statements[1].getParams()[0]).toHaveProperty('label', functionName);
   });
+
+  it('does not throw when the decorated method returns null', () => {
+    class NullReturn {
+      public run(): null {
+        return null;
+      }
+    }
+
+    const doduration: MethodDecoratorFn = duration() as MethodDecoratorFn;
+    const descriptor: PropertyDescriptor = doduration(
+      NullReturn.prototype.constructor,
+      'run',
+      Object.getOwnPropertyDescriptor(NullReturn.prototype, 'run'),
+    );
+
+    expect(() => descriptor.value.call(new NullReturn())).not.toThrow();
+    expect(descriptor.value.call(new NullReturn())).toBeNull();
+  });
 });

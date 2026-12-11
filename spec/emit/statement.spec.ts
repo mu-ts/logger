@@ -48,6 +48,59 @@ describe('emit/statement', () => {
       expect(keys.slice(0, 4)).toEqual(['name', 'func', 'msg', 'data']);
       expect(keys.slice(-2)).toEqual(['at', 'fmt']);
     });
+
+    it('does not throw when a logged object owns constructor: null', () => {
+      const poisoned: Record<string, unknown> = JSON.parse('{"constructor":null,"avid":"av_1"}') as Record<string, unknown>;
+      expect(() => buildStatement('SettleService', 'info', ['ok', poisoned], undefined, undefined)).not.toThrow();
+      const statement = buildStatement('SettleService', 'info', ['ok', poisoned], undefined, undefined);
+      expect(statement.msg).toBe('ok');
+      expect(statement.data).toMatchObject({ avid: 'av_1' });
+    });
+
+    it('does not throw for a null-prototype logged object', () => {
+      const bare: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+      bare.avid = 'av_1';
+      expect(() => buildStatement('SettleService', 'info', ['ok', bare], undefined, undefined)).not.toThrow();
+      const statement = buildStatement('SettleService', 'info', ['ok', bare], undefined, undefined);
+      expect(statement.data).toMatchObject({ avid: 'av_1' });
+    });
+
+    it('keeps Error type from the prototype when own constructor is poisoned', () => {
+      const err: Error = new Error('boom');
+      Object.defineProperty(err, 'constructor', { value: null, configurable: true });
+      expect(() => buildStatement('SettleService', 'error', [err], undefined, undefined)).not.toThrow();
+      const statement = buildStatement('SettleService', 'error', [err], undefined, undefined);
+      expect(statement.err).toMatchObject({ type: 'Error', message: 'boom' });
+    });
+
+    it('does not throw when msg is a non-string object with a broken toString', () => {
+      const brokenMsg: { toString: number } = { toString: 0 };
+      expect(() => buildStatement(
+        'SettleService',
+        'info',
+        [{ msg: brokenMsg as unknown as string }],
+        undefined,
+        undefined,
+      )).not.toThrow();
+    });
+
+    it('does not throw when reading toString itself throws', () => {
+      const hostile: Record<string, unknown> = {};
+      Object.defineProperty(hostile, 'toString', {
+        enumerable: false,
+        configurable: true,
+        get(): never {
+          throw new Error('getter boom');
+        },
+      });
+      expect(() => buildStatement(
+        'SettleService',
+        'info',
+        [{ msg: hostile as unknown as string }],
+        undefined,
+        undefined,
+      )).not.toThrow();
+    });
   });
 
   describe('serializeStatement', () => {
