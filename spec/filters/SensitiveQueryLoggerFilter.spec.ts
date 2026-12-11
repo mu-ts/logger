@@ -71,6 +71,13 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ fieldName: 'msg', value })).toBe(value);
   });
 
+  it('redacts password= after whitespace in a free-form message', () => {
+    const input: string = 'login failed password=PLACEHOLDER_PASSWORD avid=av_1';
+    expect(filter.redact({ fieldName: 'msg', value: input })).toBe(
+      `login failed password=${REDACTED} avid=av_1`,
+    );
+  });
+
   it.each([404, true, null, undefined, { password: 'x' }])(
     'leaves non-string value %j unchanged',
     (value: unknown) => {
