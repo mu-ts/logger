@@ -2,8 +2,8 @@
 
 **Audience:** CTO / lead architect
 **Mode:** explanation of direction and phased delivery
-**Status:** Integration line is `v4-beta` (`4.0.0-beta.12`). Optional Pino peer (beta.5–beta.7) is removed. ALC object emit, `fmt`-last ordering, `MUTS.runFromLambda`, optional `traceId`, and `LOG_BOOT=0` are on the beta line. Next: soak, then `4.0.0` promote. `master` stays on 3.2.x until promote.
-**Package:** `@mu-ts/logger` `4.0.0-beta.12` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
+**Status:** Integration line is `v4-beta` (`4.0.0-beta.13`). Optional Pino peer (beta.5–beta.7) is removed. ALC object emit, `fmt`-last ordering, `MUTS.runFromLambda`, optional `traceId`, and `LOG_BOOT=0` are on the beta line. Next: soak, then `4.0.0` promote. `master` stays on 3.2.x until promote.
+**Package:** `@mu-ts/logger` `4.0.0-beta.13` (npm dist-tag `beta` only). Stable `latest` remains `3.2.3`. GitHub [mu-ts/logger](https://github.com/mu-ts/logger)
 **Related:** [Logging standards v2](./logging-standards-v2.md), [ADR 0001 emit engine](./adr/0001-emit-engine.md)
 
 ## Why 4.x redesigns the facade
@@ -100,4 +100,4 @@ Measure cold start on a canary before promote. See ADR 0001.
 
 ## Where the work sits
 
-Docs and Phases 1–6 (minus promote) are on `v4-beta`. Pin `4.0.0-beta.12` for a canary with ALC object emit, `fmt`-last lines, request context, and EMF counts. A wiki mirror is optional.
+Docs and Phases 1–6 (minus promote) are on `v4-beta`. Pin `4.0.0-beta.13` for a canary with ALC object emit, `fmt`-last lines, request context, EMF counts, and org SensitiveQuery redaction. A wiki mirror is optional.
