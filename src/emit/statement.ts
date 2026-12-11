@@ -52,11 +52,11 @@ function safeFieldString(value: unknown): string | undefined {
   if (typeof value !== 'object' && typeof value !== 'function') {
     return undefined;
   }
-  const toStringFn: unknown = (value as { toString?: unknown }).toString;
-  if (typeof toStringFn !== 'function') {
-    return undefined;
-  }
   try {
+    const toStringFn: unknown = (value as { toString?: unknown }).toString;
+    if (typeof toStringFn !== 'function') {
+      return undefined;
+    }
     const rendered: unknown = (toStringFn as () => unknown).call(value);
     return typeof rendered === 'string' ? rendered : undefined;
   } catch {

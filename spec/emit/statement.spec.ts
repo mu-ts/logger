@@ -83,6 +83,24 @@ describe('emit/statement', () => {
         undefined,
       )).not.toThrow();
     });
+
+    it('does not throw when reading toString itself throws', () => {
+      const hostile: Record<string, unknown> = {};
+      Object.defineProperty(hostile, 'toString', {
+        enumerable: false,
+        configurable: true,
+        get(): never {
+          throw new Error('getter boom');
+        },
+      });
+      expect(() => buildStatement(
+        'SettleService',
+        'info',
+        [{ msg: hostile as unknown as string }],
+        undefined,
+        undefined,
+      )).not.toThrow();
+    });
   });
 
   describe('serializeStatement', () => {
