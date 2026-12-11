@@ -243,8 +243,7 @@ export class ConsoleLogger implements Logger {
 
         let newValue: any = value;
         for (const filter of this.filters) {
-          if (String(newValue).includes('REDACTED')) return newValue;
-          /* Filter out redacted fields. */
+          /* Every filter runs; skipping on the value's own text would let a logged value opt out. */
           newValue = filter.redact({ fieldName: name, value: newValue });
         }
         return newValue;
