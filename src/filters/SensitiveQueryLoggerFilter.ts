@@ -27,7 +27,7 @@ const SENSITIVE_QUERY_NAME: string = [
 ].join('|');
 
 const SENSITIVE_QUERY_VALUE: RegExp = new RegExp(
-  `(^|[?&#\\s])(${SENSITIVE_QUERY_NAME})=([^&#\\s]*)`,
+  `(^|[?&#\\s])(${SENSITIVE_QUERY_NAME})=((?:(?:bearer|basic)\\s+)?[^&#\\s]*)`,
   'gi',
 );
 

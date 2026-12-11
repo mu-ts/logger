@@ -66,6 +66,13 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ value: input })).toBe(`authorization=${REDACTED}`);
   });
 
+  it('redacts authorization=Bearer with a literal space before the token', () => {
+    const input: string = 'ok=1&authorization=Bearer PLACEHOLDER_TOKEN avid=av_1';
+    expect(filter.redact({ value: input })).toBe(
+      `ok=1&authorization=${REDACTED} avid=av_1`,
+    );
+  });
+
   it('keeps prose that mentions password without a query assignment', () => {
     const value: string = 'Customer asked to reset their password';
     expect(filter.redact({ fieldName: 'msg', value })).toBe(value);
