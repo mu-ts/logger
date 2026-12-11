@@ -65,6 +65,7 @@ function buildCases() {
     'issued ',
     'x ',
     'calling ',
+    'failed payload=',
     'https://h.example.test/x?',
     'https://h.example.test/x?ok=1&',
     'https://h.example.test/x#',
@@ -124,6 +125,11 @@ function buildCases() {
     `private key=${marker}`,
     `account number=${marker}`,
     `security code=${marker}`,
+    `failed payload=client_secret =${marker}`,
+    `failed payload=api key=${marker}`,
+    `user note=password= ${marker}`,
+    `failed payload=authorization=Bearer ${marker} username=alice`,
+    `failed payload=authorization=Token ${marker} username=alice`,
   ]) {
     cases.add(hand);
   }

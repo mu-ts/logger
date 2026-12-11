@@ -121,6 +121,27 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it.each([
+    ['failed payload=client_secret =SECRET', `failed payload=client_secret =${REDACTED}`],
+    ['failed payload=api key=SECRET', `failed payload=api key=${REDACTED}`],
+    [
+      'failed payload=authorization=Bearer SECRET username=alice',
+      `failed payload=authorization=${REDACTED} username=alice`,
+    ],
+    [
+      'failed payload=authorization=Token SECRET username=alice',
+      `failed payload=authorization=${REDACTED} username=alice`,
+    ],
+  ])('redacts a secret that leads the value of a multi-word prose name %j', (input: string, expected: string) => {
+    expect(filter.redact({ value: input })).toBe(expected);
+  });
+
+  it('redacts a secret after spaces that leads the value of a multi-word prose name', () => {
+    const out: string = String(filter.redact({ value: 'user note=password= SECRET' }));
+    expect(out).not.toContain('SECRET');
+    expect(out.startsWith(`user note=password=${REDACTED}`)).toBe(true);
+  });
+
   it('redacts in linear time across long whitespace runs', () => {
     const input: string = `?${' '.repeat(50_000)}x`;
     const started: number = performance.now();
