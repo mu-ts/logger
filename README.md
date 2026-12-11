@@ -262,13 +262,15 @@ Set `LOG_PRETTY=1` (or `true` / `yes`) for indented JSON on your laptop. Do not 
 
 npm `3.2.3` (`latest`) still pretty-prints. This beta emits compact JSON. Do not write Insights queries that assume pretty multiline output on the 4.x line.
 
-## Skip decorators in integration
+## Skip decorators and console.time helpers
 
-`@inOut` and `@duration` are **deprecated**. They stay exported in 4.0 so existing callers can migrate. Do not use them on integration or production paths. The first factory call of each decorator warns once per process.
+`@inOut`, `@duration`, and `Logger.start` / `Logger.stop` are **deprecated**. They stay exported in 4.0 so existing callers can migrate. They are planned for **removal in 5.0**. Do not use them on integration or production paths.
+
+The first factory call of each decorator warns once per process. `start` / `stop` have no runtime warn; TypeScript `@deprecated` marks them in the IDE.
 
 Entry and exit logging from `@inOut` defaults to `debug` and writes metadata only (`func`, `clazz`, `msg`, `argCount`). Argument and result values are not logged. [Logging standards v2](docs/logging-standards-v2.md) still drops that ceremony. Use sparse INFO instead.
 
-`@duration` times a function with `console.time` and `console.timeEnd`. The timing line is not JSON. Put duration in a metric instead.
+`@duration` and `start` / `stop` use `console.time` / `console.timeEnd`. Those lines are not muts-v4 JSON. Put duration in `MUTS.metrics()` instead.
 
 ## Migrate toward 4.0
 

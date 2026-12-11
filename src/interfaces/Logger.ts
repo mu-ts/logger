@@ -25,27 +25,23 @@ import { LogLevelString } from './LogLevelString';
  */
 export interface Logger {
   /**
-   * Function is similar to that of `console.time(label)` where a point in time
-   * is saved to be recalled later, to print out the amount of time that passed between
-   * the two events.
+   * Records a `console.time` label. Output is not muts-v4 JSON.
    *
-   * See the '@duration()` decorator for easier execution of this functionality.
+   * @deprecated Removed from the recommended surface in 4.0. Planned removal in 5.0.
+   * Prefer `MUTS.metrics()` for timing. Do not use `@duration` either; it is also deprecated.
    *
    * @param label of the time tracker.
-   * @return the time in nanoseconds
    */
   start(label: string): void;
 
   /**
-   * Function is similar to that of `console.timeEnd('label')` where the duration in
-   * time between the execution of `start` and `end()` is measured and printed out
-   * to the console. The timer is then destroyed to release the memory associated
-   * with it.
+   * Ends a `console.time` label via `console.timeEnd`. Output is not muts-v4 JSON.
    *
-   * See the '@duration()` decorator for easier execution of this functionality.
+   * @deprecated Removed from the recommended surface in 4.0. Planned removal in 5.0.
+   * Prefer `MUTS.metrics()` for timing. Do not use `@duration` either; it is also deprecated.
    *
    * @param label
-   * @param level to log the statement out ot the console at. Defaults to 'debug'.
+   * @param level unused by the console implementation; kept for interface compatibility.
    */
   stop(label: string, level?: LogLevelString): void;
 

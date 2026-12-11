@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Docs
+
+- `@inOut`, `@duration`, and `Logger.start` / `Logger.stop` stay deprecated in 4.0 and are planned for **removal in 5.0**. Prefer sparse INFO and `MUTS.metrics()`.
+- `Logger` interface JSDoc no longer points callers at `@duration`.
+
 ## [4.0.0-beta.12] — 2026-12-05
 
 Prerelease on the `v4-beta` line. Published only under the npm dist-tag **`beta`**.
