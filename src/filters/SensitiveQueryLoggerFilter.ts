@@ -5,17 +5,17 @@ const REDACTED: string = '>>> REDACTED <<<';
 
 /**
  * URL / form shaped: any assignment; name gate decides redaction.
- * Values stop at `&`, `#`, or `?` so a nested `?secret=` is scanned separately
- * instead of being swallowed by a non-sensitive outer value.
+ * Sensitive values run to `&` or `#` because a raw `?` is legal inside them.
+ * Non-sensitive values are rescanned so a nested `?secret=` is still found.
  */
-const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^?&#]*)/gi;
+const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^&#]*)/gi;
 
 /**
- * Free-form log lines: space before the name, value stops at whitespace or `?`.
+ * Free-form log lines: space before the name, value stops at whitespace.
  * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
  */
 const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
-  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^?&#\s]*)/gi;
+  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
 
 /**
  * Header-shaped Authorization lines (`Authorization: Bearer …`).
@@ -40,12 +40,13 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
     }
 
     const replaceAssignment = (
-      match: string,
+      _match: string,
       prefix: string,
       name: string,
+      assigned: string,
     ): string => {
       if (!isSensitiveQueryParamName(name)) {
-        return match;
+        return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceAssignment)}`;
       }
       return `${prefix}${name}=${this.replaceValue}`;
     };

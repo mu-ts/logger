@@ -133,6 +133,15 @@ describe('SensitiveQueryLoggerFilter', () => {
     );
   });
 
+  it('keeps a raw ? inside a sensitive value fully redacted', () => {
+    expect(filter.redact({ value: 'https://h/login?password=ab?TAIL&ok=1' })).toBe(
+      `https://h/login?password=${REDACTED}&ok=1`,
+    );
+    expect(filter.redact({ value: 'login password=ab?TAIL done' })).toBe(
+      `login password=${REDACTED} done`,
+    );
+  });
+
   it('keeps grant_type=password as a non-sensitive name with password as the value', () => {
     const input: string = 'grant_type=password&username=alice&password=PLACEHOLDER_PASSWORD';
     expect(filter.redact({ fieldName: 'body', value: input })).toBe(
