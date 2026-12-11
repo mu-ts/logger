@@ -33,6 +33,9 @@ Run this skill when a change touches any of:
 - `src/filters/SensitiveNameLoggerFilter.ts`
 - `src/console/ConsoleLoggerFactory.ts`
 
+For `SensitiveQueryLoggerFilter` / `sensitiveNames` changes, use
+`verify-logger-query-filter` instead (base differential soak).
+
 If the change is outside those files and does not alter emission or redaction,
 say so and skip.
 

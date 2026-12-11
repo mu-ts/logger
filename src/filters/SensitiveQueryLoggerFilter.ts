@@ -4,18 +4,45 @@ import { isSensitiveQueryParamName } from './sensitiveNames';
 const REDACTED: string = '>>> REDACTED <<<';
 
 /**
- * URL / form shaped: any assignment; name gate decides redaction.
- * Sensitive values run to `&` or `#` because a raw `?` is legal inside them.
- * Non-sensitive values are rescanned so a nested `?secret=` is still found.
+ * Emitted by every pass and swapped for REDACTED once at the end.
+ * Must contain no whitespace and none of `=?&#`, so later whitespace-delimited
+ * passes keep an earlier redaction whole instead of splitting it.
  */
-const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]+)=([^&#]*)/gi;
+const PLACEHOLDER: string = '\u0000REDACTED\u0000';
 
 /**
- * Free-form log lines: space before the name, value stops at whitespace.
- * Optional Bearer/Basic keeps `authorization=Bearer <token>` fully covered.
+ * URL / form shaped: any assignment; name gate decides redaction.
+ * Sensitive values run to `&` or `#` (raw `?` inside a secret stays covered),
+ * also when nested under a prose name like `failed payload=`: a multi-word
+ * secret or a following `private key=` cannot be told apart from trailing text.
+ * Non-sensitive values are rescanned so a nested `?secret=` or a leading
+ * `client_secret=` inside the value is still found.
+ * Names may contain spaces (`api key=` normalizes to `apikey`) but never end
+ * in one, so the name and `\s*=` cannot backtrack against each other.
+ * Whitespace around `=` is kept verbatim.
  */
-const QUERY_ASSIGNMENT_AFTER_SPACE: RegExp
-  = /(\s)([^=?&#\s]+)=((?:(?:bearer|basic)\s+)?[^&#\s]*)/gi;
+const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#]*[^=?&#\s])(\s*=\s*)([^&#]*)/gi;
+
+/**
+ * Free-form Authorization with optional auth schemes (incl. Token / DPoP).
+ * Kept separate so only authorization treats Token / DPoP as a scheme.
+ */
+const AFTER_SPACE_AUTHORIZATION: RegExp
+  = /(\s)(authorization)(\s*=\s*)((?:(?:bearer|basic|token|dpop)\s+)?[^&#\s]*)/gi;
+
+/**
+ * Free-form log lines: space before the name, then `=`.
+ * Only a sensitive value may cross whitespace (spaces after `=`, Bearer/Basic
+ * scheme). Any other value stops at the first space, so the next word is
+ * still scanned as a name; embedded assignments inside it are rescanned with
+ * QUERY_ASSIGNMENT (e.g. `payload=form=client_secret=…`). The value crosses
+ * spaces after an embedded `=` only into an earlier pass's placeholder, so
+ * `password= <redacted>` is not cut into an empty `password=` that gets a
+ * second redaction, and a stray `=` (`abc== password=…`) hides no next word.
+ */
+const FREE_FORM_NAME: RegExp = /\s([^=?&#\s]+)\s*=/g;
+const FREE_FORM_SENSITIVE_VALUE: RegExp = /(\s*)(?:(?:bearer|basic)\s+)?[^&#\s]*/iy;
+const FREE_FORM_VALUE: RegExp = new RegExp(`(?:=\\s+${PLACEHOLDER}|[^&#\\s])*`, 'y');
 
 /**
  * Header-shaped Authorization lines (`Authorization: Bearer …`).
@@ -39,20 +66,49 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       return value;
     }
 
-    const replaceAssignment = (
+    const replaceQueryAssignment = (
       _match: string,
       prefix: string,
       name: string,
+      equals: string,
       assigned: string,
     ): string => {
       if (!isSensitiveQueryParamName(name)) {
-        return `${prefix}${name}=${assigned.replace(QUERY_ASSIGNMENT, replaceAssignment)}`;
+        return `${prefix}${name}${equals}${assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment)}`;
       }
-      return `${prefix}${name}=${this.replaceValue}`;
+      return `${prefix}${name}${equals}${PLACEHOLDER}`;
     };
 
-    let next: string = value.replace(QUERY_ASSIGNMENT, replaceAssignment);
-    next = next.replace(QUERY_ASSIGNMENT_AFTER_SPACE, replaceAssignment);
+    const replaceAuthorizationSpace = (
+      _match: string,
+      prefix: string,
+      name: string,
+      equals: string,
+    ): string => `${prefix}${name}${equals}${PLACEHOLDER}`;
+
+    const redactFreeForm = (text: string): string => {
+      let out: string = '';
+      let from: number = 0;
+      FREE_FORM_NAME.lastIndex = 0;
+      let match: RegExpExecArray | null = FREE_FORM_NAME.exec(text);
+      while (match !== null) {
+        const valueStart: number = FREE_FORM_NAME.lastIndex;
+        const sensitive: boolean = isSensitiveQueryParamName(match[1]);
+        const valuePattern: RegExp = sensitive ? FREE_FORM_SENSITIVE_VALUE : FREE_FORM_VALUE;
+        valuePattern.lastIndex = valueStart;
+        const [assigned = '', leading = '']: string[] = valuePattern.exec(text) ?? [];
+        out += text.slice(from, valueStart);
+        out += sensitive ? `${leading}${PLACEHOLDER}` : assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment);
+        from = valueStart + assigned.length;
+        FREE_FORM_NAME.lastIndex = from;
+        match = FREE_FORM_NAME.exec(text);
+      }
+      return out + text.slice(from);
+    };
+
+    let next: string = value.replace(QUERY_ASSIGNMENT, replaceQueryAssignment);
+    next = next.replace(AFTER_SPACE_AUTHORIZATION, replaceAuthorizationSpace);
+    next = redactFreeForm(next);
 
     next = next.replace(
       AUTHORIZATION_HEADER_VALUE,
@@ -63,9 +119,9 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
         openQuote: string,
         scheme: string,
         _token: string,
-      ): string => `${prefix}${label}${openQuote}${scheme}${this.replaceValue}`,
+      ): string => `${prefix}${label}${openQuote}${scheme}${PLACEHOLDER}`,
     );
 
-    return next;
+    return next.replaceAll(PLACEHOLDER, this.replaceValue);
   }
 }
