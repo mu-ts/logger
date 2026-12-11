@@ -115,6 +115,19 @@ describe('SensitiveQueryLoggerFilter', () => {
     expect(filter.redact({ value: input })).toBe(expected);
   });
 
+  it('still redacts a nested ?secret= after a multi-word prose name', () => {
+    expect(filter.redact({ value: 'failed payload=foo bar?client_secret=SECRET baz' })).toBe(
+      `failed payload=foo bar?client_secret=${REDACTED}`,
+    );
+  });
+
+  it('redacts in linear time across long whitespace runs', () => {
+    const input: string = `?${' '.repeat(50_000)}x`;
+    const started: number = performance.now();
+    expect(filter.redact({ value: input })).toBe(input);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
   it('keeps spaced = text intact for non-sensitive names', () => {
     const input: string = 'retry count = 3 at ?page =2&sort= asc';
     expect(filter.redact({ value: input })).toBe(input);

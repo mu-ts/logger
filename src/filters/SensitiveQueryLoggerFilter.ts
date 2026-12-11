@@ -15,9 +15,19 @@ const PLACEHOLDER: string = '\u0000REDACTED\u0000';
  * Sensitive values run to `&` or `#` (raw `?` inside a secret stays covered).
  * Non-sensitive values are rescanned so a nested `?secret=` or a leading
  * `client_secret=` inside the value is still found.
- * Names cannot contain whitespace; whitespace around `=` is kept verbatim.
+ * Names may contain spaces (`api key=` normalizes to `apikey`) but never end
+ * in one, so the name and `\s*=` cannot backtrack against each other.
+ * Whitespace around `=` is kept verbatim.
  */
-const QUERY_ASSIGNMENT: RegExp = /(^|[?&#])([^=?&#\s]+)(\s*=\s*)([^&#]*)/gi;
+const QUERY_NAME_AND_VALUE: string = String.raw`([^=?&#]*[^=?&#\s])(\s*=\s*)([^&#]*)`;
+const QUERY_ASSIGNMENT: RegExp = new RegExp(`(^|[?&#])${QUERY_NAME_AND_VALUE}`, 'gi');
+
+/**
+ * A non-sensitive name with spaces is prose (`failed payload=`). Its value is
+ * rescanned only after `?&#`; the free-form pass owns a leading
+ * `client_secret=` there and stops it at whitespace.
+ */
+const DELIMITED_QUERY_ASSIGNMENT: RegExp = new RegExp(`([?&#])${QUERY_NAME_AND_VALUE}`, 'gi');
 
 /**
  * Free-form Authorization with optional auth schemes (incl. Token / DPoP).
@@ -67,7 +77,8 @@ export class SensitiveQueryLoggerFilter implements LoggerFilter {
       assigned: string,
     ): string => {
       if (!isSensitiveQueryParamName(name)) {
-        return `${prefix}${name}${equals}${assigned.replace(QUERY_ASSIGNMENT, replaceQueryAssignment)}`;
+        const nested: RegExp = /\s/.test(name) ? DELIMITED_QUERY_ASSIGNMENT : QUERY_ASSIGNMENT;
+        return `${prefix}${name}${equals}${assigned.replace(nested, replaceQueryAssignment)}`;
       }
       return `${prefix}${name}${equals}${PLACEHOLDER}`;
     };
