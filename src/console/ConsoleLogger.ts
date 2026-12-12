@@ -218,6 +218,8 @@ export class ConsoleLogger implements Logger {
       if (statement.data) statement.data = this.deepCopy(statement.data) as Record<string, unknown>;
       // if (this.filters) this.filters.forEach((filter: LoggerFilter) => filter.filter(statement));
     }
+    if (statement.err) statement.err = this.deepCopy(statement.err) as Error;
+    if (statement.errs) statement.errs = this.deepCopy(statement.errs) as Error[];
     return this.readableOutput(statement); // re-order output for readability
   }
 
@@ -238,6 +240,7 @@ export class ConsoleLogger implements Logger {
       object,
       (name: string, value: any) => {
         if (!this.filters) return value;
+        if (value && typeof value === 'object' && !Array.isArray(value)) return this.redactKeys(value as Record<string, unknown>);
         if (typeof value === 'object'
             || (typeof value !== 'string' && typeof value !== 'number')) return value;
 
@@ -252,6 +255,34 @@ export class ConsoleLogger implements Logger {
       undefined,
     );
     return serialized;
+  }
+
+  /**
+   * Property names are written to the output as-is, so they are run through every filter
+   * as values too. JSON.stringify applies the replacer to the returned object's children,
+   * which covers every nesting level.
+   *
+   * @param object whose keys should be redacted.
+   */
+  private redactKeys(object: Record<string, unknown>): Record<string, unknown> {
+    const redacted: Record<string, unknown> = {};
+    for (const key of Object.keys(object)) {
+      let newKey: string = key;
+      for (const filter of this.filters || []) {
+        newKey = String(filter.redact({ value: newKey }));
+      }
+      if (newKey !== key) {
+        /* Keep every entry when several keys redact to the same text. */
+        const base: string = newKey;
+        const taken = (candidate: string): boolean => Object.prototype.hasOwnProperty.call(redacted, candidate)
+          || Object.prototype.hasOwnProperty.call(object, candidate);
+        for (let count = 2; taken(newKey); count++) newKey = `${base} (${count})`;
+      }
+      Object.defineProperty(redacted, newKey, {
+        value: object[key], enumerable: true, writable: true, configurable: true,
+      });
+    }
+    return redacted;
   }
 
   private static toString(statement: LoggerStatement): string {
