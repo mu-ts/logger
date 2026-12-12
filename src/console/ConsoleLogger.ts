@@ -113,23 +113,23 @@ export class ConsoleLogger implements Logger {
      */
     switch (level) {
       case 'trace':
-        if (this.isTrace()) console.debug(ConsoleLogger.toString(this.toStatement(level, ...params)));
+        if (this.isTrace()) console.debug(this.format(level, params));
         break;
       case 'debug':
-        if (this.isDebug()) console.debug(ConsoleLogger.toString(this.toStatement(level, ...params)));
+        if (this.isDebug()) console.debug(this.format(level, params));
         break;
       case 'info':
-        if (this.isInfo()) console.log(ConsoleLogger.toString(this.toStatement(level, ...params)));
+        if (this.isInfo()) console.log(this.format(level, params));
         break;
       case 'warn':
-        if (this.isWarn()) console.warn(ConsoleLogger.toString(this.toStatement(level, ...params)));
+        if (this.isWarn()) console.warn(this.format(level, params));
         break;
       case 'error':
-        if (this.isError()) console.error(ConsoleLogger.toString(this.toStatement(level, ...params)));
+        if (this.isError()) console.error(this.format(level, params));
         break;
       case 'fatal':
       default:
-        if (this.isFatal()) console.error(ConsoleLogger.toString(this.toStatement(level, ...params)));
+        if (this.isFatal()) console.error(this.format(level, params));
         break;
     }
   }
@@ -145,25 +145,24 @@ export class ConsoleLogger implements Logger {
 
         if (!accumulator.at) accumulator.at = new Date();
 
-        if (!accumulator.clazz) {
-          if (typeof param !== 'string' && (param as LoggerStatement).clazz) {
-            accumulator.clazz = `${(param as LoggerStatement).clazz}`;
-          }
+        if (!accumulator.clazz && typeof param !== 'string') {
+          const clazz: string | undefined = ConsoleLogger.textField(param, 'clazz');
+          if (clazz) accumulator.clazz = clazz;
         }
 
         if (!accumulator.func) {
           if (typeof param === 'string' && param.endsWith('()')) accumulator.func = param;
-          else if ((param as LoggerStatement).func) {
-            accumulator.func = `${(param as LoggerStatement).func}`;
+          else {
+            const func: string | undefined = ConsoleLogger.textField(param, 'func');
+            if (func) accumulator.func = func;
           }
         }
 
         if (!accumulator.msg) {
           if (typeof param === 'string' && !param.endsWith('()')) accumulator.msg = param;
-          else if ((param as LoggerStatement).msg) {
-            accumulator.msg = `${(param as LoggerStatement).msg}`;
-          } else if ((param as Error).message) {
-            accumulator.msg = `${(param as Error).message}`;
+          else {
+            const msg: string | undefined = ConsoleLogger.textField(param, 'msg') || ConsoleLogger.textField(param, 'message');
+            if (msg) accumulator.msg = msg;
           }
         }
 
@@ -252,6 +251,45 @@ export class ConsoleLogger implements Logger {
       undefined,
     );
     return serialized;
+  }
+
+  /**
+   * Reads a field from a logged argument exactly once and returns it as text only
+   * when it is a non-empty string or a non-zero number. Logged arguments can carry
+   * untrusted values (objects that cannot be coerced to a primitive, throwing getters),
+   * so anything else is ignored.
+   *
+   * @param param logged argument to read from.
+   * @param key of the field to read.
+   */
+  private static textField(param: unknown, key: 'clazz' | 'func' | 'msg' | 'message'): string | undefined {
+    if (param === null || (typeof param !== 'object' && typeof param !== 'function')) return undefined;
+    let value: unknown;
+    try {
+      value = (param as Record<string, unknown>)[key];
+    } catch (error: unknown) {
+      return undefined;
+    }
+    if ((typeof value === 'string' || typeof value === 'number') && value) return String(value);
+    return undefined;
+  }
+
+  /**
+   * Formats a statement for output. Logging must never abort the caller, so if the
+   * provided params cannot be formatted a minimal statement is written instead.
+   */
+  private format(level: LogLevelString, params: unknown[]): string {
+    try {
+      return ConsoleLogger.toString(this.toStatement(level, ...params));
+    } catch (error: unknown) {
+      return ConsoleLogger.toString({
+        ...this.adornments,
+        name: this.name,
+        level,
+        msg: 'Unable to format log statement.',
+        at: new Date(),
+      });
+    }
   }
 
   private static toString(statement: LoggerStatement): string {
