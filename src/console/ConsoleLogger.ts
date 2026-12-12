@@ -243,7 +243,7 @@ export class ConsoleLogger implements Logger {
 
         let newValue: any = value;
         for (const filter of this.filters) {
-          if (String(newValue).includes('REDACTED')) return newValue;
+          if (newValue === '>>> REDACTED <<<') return newValue;
           /* Filter out redacted fields. */
           newValue = filter.redact({ fieldName: name, value: newValue });
         }
