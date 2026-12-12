@@ -236,11 +236,24 @@ export class ConsoleLogger implements Logger {
   }
 
   private serialize<T>(object: T): string {
+    /*
+     * redactKeys copies each object. JSON.stringify only reports a cycle when the
+     * replacer returns the same object again, so a repeat visit must return that copy.
+     * A fresh object on every visit recurses until the stack overflows.
+     */
+    const copies: WeakMap<object, Record<string, unknown>> = new WeakMap();
     const serialized: string = JSON.stringify(
       object,
       (name: string, value: any) => {
         if (!this.filters) return value;
-        if (value && typeof value === 'object' && !Array.isArray(value)) return this.redactKeys(value as Record<string, unknown>);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          const record: Record<string, unknown> = value as Record<string, unknown>;
+          const cached: Record<string, unknown> | undefined = copies.get(record);
+          if (cached) return cached;
+          const redacted: Record<string, unknown> = this.redactKeys(record);
+          copies.set(record, redacted);
+          return redacted;
+        }
         if (typeof value === 'object'
             || (typeof value !== 'string' && typeof value !== 'number')) return value;
 

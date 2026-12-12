@@ -181,6 +181,107 @@ describe('ConsoleLogger', () => {
     });
   });
 
+  describe('redaction', () => {
+    const statementOf = (...params: unknown[]): any => (logger as unknown as {
+      toStatement: (level: string, ...values: unknown[]) => any;
+    }).toStatement('info', ...params);
+
+    it('should redact card numbers used as property names', () => {
+      const response: any = statementOf({
+        '4111111111111111': 'customer',
+        nested: { '123456789012': 'account' },
+        rows: [{ '4111111111111111': 'row' }],
+      });
+
+      expect(response.data).to.not.have.property('4111111111111111');
+      expect(response.data['>>> REDACTED <<<']).to.equal('customer');
+      expect(response.data.nested).to.not.have.property('123456789012');
+      expect(response.data.nested['>>> REDACTED <<<']).to.equal('account');
+      expect(response.data.rows[0]).to.not.have.property('4111111111111111');
+      expect(response.data.rows[0]['>>> REDACTED <<<']).to.equal('row');
+    });
+
+    it('should suffix keys when several property names redact to the same text', () => {
+      const response: any = statementOf({
+        '4111111111111111': 'one',
+        '123456789012': 'two',
+      });
+
+      expect(response.data['>>> REDACTED <<<']).to.equal('one');
+      expect(response.data['>>> REDACTED <<< (2)']).to.equal('two');
+    });
+
+    it('should redact card numbers in logged values', () => {
+      const response: any = statementOf({
+        pan: '4111111111111111',
+        pans: ['4111111111111111', 'ok'],
+      });
+
+      expect(response.data.pan).to.equal('>>> REDACTED <<<');
+      expect(response.data.pans).to.deep.equal(['>>> REDACTED <<<', 'ok']);
+    });
+
+    it('should redact card numbers on a logged error', () => {
+      const err: Error = new Error('payment failed');
+      (err as any)['4111111111111111'] = 'pan-key';
+      (err as any).note = '4111111111111111';
+
+      const response: any = statementOf(err);
+
+      expect(response.err.message).to.equal('payment failed');
+      expect(response.err).to.not.have.property('4111111111111111');
+      expect(response.err['>>> REDACTED <<<']).to.equal('pan-key');
+      expect(response.err.note).to.equal('>>> REDACTED <<<');
+    });
+
+    it('should redact card numbers on each error when several are logged', () => {
+      const first: Error = new Error('first failure');
+      (first as any).note = '4111111111111111';
+      const second: Error = new Error('second failure');
+      (second as any)['123456789012'] = 'acct';
+
+      const response: any = statementOf(first, second);
+
+      expect(response.err).to.equal(undefined);
+      expect(response.errs[0].note).to.equal('>>> REDACTED <<<');
+      expect(response.errs[1]).to.not.have.property('123456789012');
+      expect(response.errs[1]['>>> REDACTED <<<']).to.equal('acct');
+    });
+
+    it('should log a repeated nested object without treating it as circular', () => {
+      const leaf: { pan: string } = { pan: '4111111111111111' };
+      const response: any = statementOf({ left: { leaf }, right: { leaf } });
+
+      expect(response.data.left.leaf.pan).to.equal('>>> REDACTED <<<');
+      expect(response.data.right.leaf.pan).to.equal('>>> REDACTED <<<');
+    });
+
+    it('should throw TypeError when logged data is circular', () => {
+      const data: Record<string, unknown> = {};
+      data.self = data;
+      expect(() => logger.info(data)).to.throw(TypeError, /circular/);
+    });
+
+    it('should throw TypeError when nested logged data points at its parent', () => {
+      const child: Record<string, unknown> = {};
+      const data: Record<string, unknown> = { child };
+      child.parent = data;
+      expect(() => logger.info(data)).to.throw(TypeError, /circular/);
+    });
+
+    it('should throw TypeError when logged data cycles through an array', () => {
+      const data: { items: unknown[] } = { items: [] };
+      data.items.push(data);
+      expect(() => logger.info(data)).to.throw(TypeError, /circular/);
+    });
+
+    it('should throw TypeError when a logged error is circular', () => {
+      const err: Error = new Error('loop');
+      (err as any).self = err;
+      expect(() => logger.error(err)).to.throw(TypeError, /circular/);
+    });
+  });
+
   // it('should handle various types of parameters in toStatement function', () => {
   //   // You may need to create a spy or fake for the private `toStatement` method, 
   //   // or you can test it indirectly through public methods that use it.
