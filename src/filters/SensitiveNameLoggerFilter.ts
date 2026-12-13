@@ -10,14 +10,15 @@ export class SensitiveNameLoggerFilter implements LoggerFilter {
 
   /**
    * Field names are compared after removing characters that do not change how a
-   * name reads: whitespace, invisible/format characters, combining marks, dashes
-   * and connector punctuation. Compatibility forms such as fullwidth letters are
-   * folded by NFKD first, so `pass word`, `pass\u200Bword`, `Pass-Word` and the
-   * fullwidth spelling all compare as `password`. Lowercasing can emit combining
-   * marks (e.g. U+0130), hence the second pass.
+   * name reads: whitespace, invisible/format characters, combining marks, Unicode
+   * dashes (Dash, including mathematical minus and swung dash) and connector
+   * punctuation. Compatibility forms such as fullwidth letters are folded by
+   * NFKD first, so `pass word`, `pass\u200Bword`, `Pass-Word` and the fullwidth
+   * spelling all compare as `password`. Lowercasing can emit combining marks
+   * (e.g. U+0130), hence the second pass.
    */
   private static readonly ignoredInFieldNames: RegExp =
-    /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\p{M}\p{Pd}\p{Pc}]/gu;
+    /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\p{M}\p{Dash}\p{Pc}]/gu;
 
   private static normalizeFieldName(fieldName: string): string {
     return fieldName
