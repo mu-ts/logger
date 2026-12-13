@@ -82,7 +82,7 @@ We have two decorators that can help provide a bit more traceability to your log
 
 ### @inOut({level})
 
-This decorator can be placed on a function to record each time it is executed. By default it logs at trace level, as the amount of logging can be quite verbose and detailed. 
+This decorator can be placed on a function to record each time it is executed. By default it logs at trace level, as the amount of logging can be quite verbose and detailed. Only the number and types of the arguments and the type of the return value are logged; argument and return values are never written, so secrets passed to or returned from the function stay out of the logs.
 
 ##### Synchronous Example
 
@@ -92,18 +92,18 @@ This decorator can be placed on a function to record each time it is executed. B
   clazz: 'ClassX',
   func: 'doSync()',
   msg: 'inOut -->',
-  data: { args: [ 'Hello Viewer' ] },
+  data: { argCount: 1, argTypes: [ 'string' ] },
   name: 'ClassX.inOut',
-  level: 'debug'
+  level: 'trace'
 }
 {
   at: 2019-12-07T20:17:42.005Z,
   clazz: 'ClassX',
   func: 'doSync()',
   msg: 'inOut <--',
-  data: { result: 'x' },
+  data: { resultType: 'string' },
   name: 'ClassX.inOut',
-  level: 'debug'
+  level: 'trace'
 }
 ```
 
@@ -117,27 +117,27 @@ In the case of async functions, you will see 3 output statements as an additiona
   clazz: 'ClassX',
   func: 'doASync()',
   msg: 'inOut -->',
-  data: { args: [ 'Hello Longer Guy' ] },
+  data: { argCount: 1, argTypes: [ 'string' ] },
   name: 'ClassX.inOut',
-  level: 'debug'
+  level: 'trace'
 }
 {
   at: 2019-12-07T20:17:42.013Z,
   clazz: 'ClassX',
   func: 'doASync()',
   msg: 'inOut -- promisified function',
-  data: { result: {} },
+  data: { resultType: 'Promise' },
   name: 'ClassX.inOut',
-  level: 'debug'
+  level: 'trace'
 }
 {
   at: 2019-12-07T20:17:42.016Z,
   clazz: 'ClassX',
   func: 'doASync()',
   msg: 'inOut <--',
-  data: { result: 'x' },
+  data: { resultType: 'string' },
   name: 'ClassX.inOut',
-  level: 'debug'
+  level: 'trace'
 }
 ```
 

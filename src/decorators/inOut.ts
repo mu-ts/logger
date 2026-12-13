@@ -1,20 +1,38 @@
 import { Logger, LoggerConfig, LoggerService, LogLevelString } from '../index';
 
 /**
- * Adds input and output 'debug' statements for a function when it is executed. Uses
- * either the logger provided, or uses a logger under the name provided.
+ * Describes a value by its type only, so that call tracing never writes the
+ * value itself (which may be a password, token, or other secret) to the log.
  *
- * For logging statements, this decorator will look for a 'logger' object
- * on the containing class of the function this decorator is associated to. If
- * one is found, it is used, otherwise a logger is created under the name
- * of the parent.
+ * @param value to describe.
+ */
+function describeType(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'Array';
+  if (typeof value === 'object') {
+    try {
+      const name: unknown = Object.getPrototypeOf(value)?.constructor?.name;
+      return typeof name === 'string' && name ? name : 'object';
+    } catch {
+      return 'object';
+    }
+  }
+  return typeof value;
+}
+
+/**
+ * Adds input and output statements for a function when it is executed, at 'trace' unless
+ * another level is configured. Only the number and types of the arguments, and the type
+ * of the return value, are logged; the values themselves are never written.
+ *
+ * Statements are written to a logger named `${ClassName}.inOut`.
  *
  * @param config of this inOut logging statement.
  */
 export function inOut(config?: { atLevel?: LogLevelString }) {
   return (target: any, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const parent: string = target.constructor.name;
-    const atLevel: LogLevelString = (config ? config.atLevel : undefined) || 'debug';
+    const atLevel: LogLevelString = (config ? config.atLevel : undefined) || 'trace';
     const logConfig: LoggerConfig = { name: `${parent}.inOut` };
     const decoratorLogger: Logger = LoggerService.named(logConfig);
     const method = descriptor.value;
@@ -24,7 +42,8 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
         func: `${String(propertyKey)}()`,
         clazz: parent,
         msg: 'inOut -->',
-        args,
+        argCount: args.length,
+        argTypes: args.map(describeType),
       });
 
       const result: unknown = method.apply(this, args);
@@ -34,7 +53,7 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
           func: `${String(propertyKey)}()`,
           clazz: parent,
           msg: 'inOut -- promisified function',
-          result,
+          resultType: describeType(result),
         });
 
         const newPromise: Promise<any> = new Promise((resolve, reject) => {
@@ -43,7 +62,7 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
                 func: `${String(propertyKey)}()`,
                 clazz: parent,
                 msg: 'inOut <--',
-                result: resolvedValue,
+                resultType: describeType(resolvedValue),
               });
               resolve(resolvedValue);
             })
@@ -56,7 +75,7 @@ export function inOut(config?: { atLevel?: LogLevelString }) {
         func: `${String(propertyKey)}()`,
         clazz: parent,
         msg: 'inOut <--',
-        result,
+        resultType: describeType(result),
       });
       return result;
     };
