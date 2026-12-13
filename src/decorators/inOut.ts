@@ -8,16 +8,14 @@ import { Logger, LoggerConfig, LoggerService, LogLevelString } from '../index';
  */
 function describeType(value: unknown): string {
   if (value === null) return 'null';
-  if (Array.isArray(value)) return 'Array';
-  if (typeof value === 'object') {
-    try {
-      const name: unknown = Object.getPrototypeOf(value)?.constructor?.name;
-      return typeof name === 'string' && name ? name : 'object';
-    } catch {
-      return 'object';
-    }
+  if (typeof value !== 'object') return typeof value;
+  try {
+    if (Array.isArray(value)) return 'Array';
+    const name: unknown = Object.getPrototypeOf(value)?.constructor?.name;
+    return typeof name === 'string' && name ? name : 'object';
+  } catch {
+    return 'object';
   }
-  return typeof value;
 }
 
 /**
