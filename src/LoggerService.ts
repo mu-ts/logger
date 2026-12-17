@@ -10,7 +10,7 @@ import { ConsoleLoggerFactory } from './console/ConsoleLoggerFactory';
 export class LoggerService {
   private static readonly DEFAULT_LEVEL_NAME: string = 'default_level';
 
-  private static cache: Record<string, Logger> = {};
+  private static cache: Record<string, Logger> = Object.create(null);
 
   private static defaultLevels: DefaultLevels | undefined;
 
@@ -81,15 +81,18 @@ export class LoggerService {
      */
     let { level } = options;
 
-    if (defaultLevels[`!${safeName}`]) level = defaultLevels[`!${safeName}`];
-    if (!level && defaultLevels[safeName]) level = defaultLevels[safeName];
-    if (!level) level = defaultLevels[this.DEFAULT_LEVEL_NAME] || 'info';
+    const overrideLevel: LogLevelString | undefined = this.ownEntry(defaultLevels, `!${safeName}`);
+    const namedLevel: LogLevelString | undefined = this.ownEntry(defaultLevels, safeName);
+
+    if (overrideLevel) level = overrideLevel;
+    if (!level && namedLevel) level = namedLevel;
+    if (!level) level = this.ownEntry(defaultLevels, this.DEFAULT_LEVEL_NAME) || 'info';
 
     /**
      * *** LEVEL **** <------
      */
 
-    let logger: Logger | undefined = this.cache[safeName];
+    let logger: Logger | undefined = this.ownEntry(this.cache, safeName);
 
     if (!logger) {
       /**
@@ -122,9 +125,8 @@ export class LoggerService {
     if (!this.defaultLevels) {
       const staticConfig: string = process.env.LOG_LEVEL || 'info';
       const configs: string[] = staticConfig.split(';').filter((level: string | undefined) => !!level || level !== '');
-      this.defaultLevels = {
-        default_level: configs.shift() as LogLevelString,
-      };
+      this.defaultLevels = Object.create(null) as DefaultLevels;
+      this.defaultLevels.default_level = configs.shift() as LogLevelString;
 
       for (const config of configs) {
         const [_levelName, _levelType]: string[] = config.split(' ');
@@ -133,5 +135,13 @@ export class LoggerService {
     }
 
     return this.defaultLevels;
+  }
+
+  /**
+   * Names come from callers, so only own entries count; inherited Object.prototype
+   * members such as `constructor` or `__proto__` must read as missing.
+   */
+  private static ownEntry<T>(map: Record<string, T>, key: string): T | undefined {
+    return Object.hasOwn(map, key) ? map[key] : undefined;
   }
 }
