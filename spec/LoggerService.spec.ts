@@ -151,6 +151,12 @@ describe('LoggerService', () => {
       expect(LoggerService.named('TestForFatal').getLevel()).toBe('fatal');
     });
 
+    it('lets a !name LOG_LEVEL token override a level set in code', () => {
+      vi.stubEnv('LOG_LEVEL', 'info;!ForcedLevel warn');
+      LoggerService.resetFiltersForTests();
+      expect(LoggerService.named({ name: 'ForcedLevel', level: 'debug' }).getLevel()).toBe('warn');
+    });
+
     it('should throw exception when name is missing', () => {
       expect(() => LoggerService.named({})).toThrow(
         'A named logger requires a name as a part of the LoggerConfig.',

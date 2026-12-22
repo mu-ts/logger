@@ -103,6 +103,24 @@ describe('emit/emf', () => {
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('returns the trimmed fallback name when that name is not a valid namespace', () => {
+    expect(resolveEmfNamespace(undefined, '  bad namespace!  ')).toBe('bad namespace!');
+  });
+
+  it('omits blank dimension values', () => {
+    const dimensions = buildEmfDimensions('   ');
+    expect(dimensions.name).toBeUndefined();
+
+    const line: string | undefined = buildEmfLine({
+      namespace: 'pay',
+      metrics: [{ name: 'ok', unit: 'Count', value: 1 }],
+      dimensions: { name: '  ', service: '' },
+    });
+    const parsed: Record<string, unknown> = JSON.parse(line ?? '{}') as Record<string, unknown>;
+    expect(parsed.name).toBeUndefined();
+    expect(parsed.service).toBeUndefined();
+  });
+
   it('truncates oversized dimension values to 256 UTF-8 bytes', () => {
     const longService: string = 's'.repeat(400);
     const line: string | undefined = buildEmfLine({

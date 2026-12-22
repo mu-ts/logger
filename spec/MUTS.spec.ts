@@ -162,6 +162,16 @@ describe('MUTS.runFromLambda', () => {
     );
   });
 
+  it('leaves environment unset when ENVIRONMENT and STAGE are absent', () => {
+    vi.stubEnv('ENVIRONMENT', '');
+    vi.stubEnv('STAGE', '');
+
+    MUTS.runFromLambda({}, { awsRequestId: 'aws-4' }, () => {
+      expect(getRequestContext()?.environment).toBeUndefined();
+      expect(getRequestContext()?.awsRequestId).toBe('aws-4');
+    });
+  });
+
   it('ignores unrecognized STAGE values', () => {
     vi.stubEnv('STAGE', 'staging');
 

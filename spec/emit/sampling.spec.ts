@@ -93,6 +93,16 @@ describe('emit/sampling', () => {
       expect(unit).not.toHaveBeenCalled();
     });
 
+    it('updates debugSampled on the request context when refreshed inside MUTS.run', () => {
+      vi.stubEnv('LOG_SAMPLE_RATE', '0');
+      MUTS.run({ awsRequestId: 'req-refresh' }, () => {
+        expect(isDebugSampled()).toBe(false);
+        vi.stubEnv('LOG_SAMPLE_RATE', '1');
+        refreshSampling();
+        expect(isDebugSampled()).toBe(true);
+      });
+    });
+
     it('reads debugSampled from MUTS.run context without process-wide refresh', () => {
       vi.stubEnv('LOG_SAMPLE_RATE', '1');
 

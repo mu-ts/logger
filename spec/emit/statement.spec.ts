@@ -84,6 +84,48 @@ describe('emit/statement', () => {
       )).not.toThrow();
     });
 
+    it('uses numeric and boolean msg and func fields as strings', () => {
+      const statement = buildStatement(
+        'SettleService',
+        'info',
+        [{ func: 42, msg: true }],
+        undefined,
+        undefined,
+      );
+      expect(statement.func).toBe('42');
+      expect(statement.msg).toBe('true');
+    });
+
+    it('ignores symbol, missing toString, and non-string toString results on msg', () => {
+      const symbolMsg = buildStatement(
+        'SettleService',
+        'info',
+        [{ msg: Symbol('hidden') as unknown as string }],
+        undefined,
+        undefined,
+      );
+      expect(symbolMsg.msg).toBeUndefined();
+
+      const noToString: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+      const missing = buildStatement(
+        'SettleService',
+        'info',
+        [{ msg: noToString as unknown as string }],
+        undefined,
+        undefined,
+      );
+      expect(missing.msg).toBeUndefined();
+
+      const nonString = buildStatement(
+        'SettleService',
+        'info',
+        [{ msg: { toString: () => 7 } as unknown as string }],
+        undefined,
+        undefined,
+      );
+      expect(nonString.msg).toBeUndefined();
+    });
+
     it('does not throw when reading toString itself throws', () => {
       const hostile: Record<string, unknown> = {};
       Object.defineProperty(hostile, 'toString', {

@@ -103,6 +103,27 @@ describe('emit/limits', () => {
       expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(maxBytes);
     });
 
+    it('keeps primitive entries in errs while stripping stacks', () => {
+      const statement: LoggerStatement = envelope({
+        msg: 'capture failed',
+        errs: [
+          'plain failure',
+          { type: 'Error', message: 'second', stack: 's'.repeat(4000) },
+        ] as unknown as Error[],
+      });
+      const line: string = serializeWithinMaxBytes(statement, 220, compact);
+      const capped: { errs?: unknown[]; _truncated?: boolean } = JSON.parse(line) as {
+        errs?: unknown[];
+        _truncated?: boolean;
+      };
+
+      expect(capped._truncated).toBe(true);
+      expect(capped.errs?.[0]).toBe('plain failure');
+      expect(capped.errs?.[1]).toMatchObject({ type: 'Error', message: 'second' });
+      expect((capped.errs?.[1] as { stack?: string }).stack).toBeUndefined();
+      expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(220);
+    });
+
     it('strips err stacks before shrinking msg', () => {
       const statement: LoggerStatement = envelope({
         msg: 'capture failed',

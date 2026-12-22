@@ -205,11 +205,11 @@ LoggerService.registerFilter(myCustomFilter);
 
 You can pass extra filters as the second argument to `LoggerService.named()`. Those filters are merged with the org defaults. Org CreditCard, SensitiveName, and SensitiveQuery filters always apply. Passing `[]` does not disable them.
 
-After the first `named()` call for a logger name, later calls cannot change filters or adornments. They may still change the level. A second call that passes filters or adornments throws.
+After the first `named()` call for a logger name, later calls cannot change filters or adornments. They may still change the level. A second call throws when it passes a different number of extra filters than the first call, or when it passes adornments that differ from the adornments stored for that logger. A second call with the same number of extra filters returns the cached logger and keeps the filters from the first call. A second call with identical adornments returns the cached logger.
 
 Redaction walks the whole statement: `msg`, `err`, adornments, and `data`. Sensitive field names redact the entire value, including objects and arrays (for example `authorization: ['Bearer …']`). Do not put PAN, tokens, or secrets in fields on purpose. Filters are defense in depth.
 
-Child loggers inherit the parent filters and adornments.
+Child loggers inherit the parent adornments and apply the organization filters. Extra filters passed as the second argument to the parent's `named()` call are not copied to the child.
 
 ## Choose a level
 
