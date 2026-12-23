@@ -163,8 +163,11 @@ describe('MUTS.runFromLambda', () => {
   });
 
   it('leaves environment unset when ENVIRONMENT and STAGE are absent', () => {
-    vi.stubEnv('ENVIRONMENT', '');
-    vi.stubEnv('STAGE', '');
+    vi.stubEnv('ENVIRONMENT', undefined);
+    vi.stubEnv('STAGE', undefined);
+
+    expect(process.env.ENVIRONMENT).toBeUndefined();
+    expect(process.env.STAGE).toBeUndefined();
 
     MUTS.runFromLambda({}, { awsRequestId: 'aws-4' }, () => {
       expect(getRequestContext()?.environment).toBeUndefined();
