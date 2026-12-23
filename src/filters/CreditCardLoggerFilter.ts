@@ -130,12 +130,29 @@ function redactSeparatedRun(run: string, replaceValue: string): string {
   return applySpans(run, spans, replaceValue);
 }
 
+/**
+ * Only start candidate PANs at the beginning of a digit group.
+ * Mid-group starts (e.g. inside a year in a timestamp) cause Luhn false positives.
+ */
+function digitGroupStarts(digitIndexes: number[]): number[] {
+  const starts: number[] = [0];
+  for (let d: number = 1; d < digitIndexes.length; d++) {
+    if (digitIndexes[d] !== digitIndexes[d - 1] + 1) {
+      starts.push(d);
+    }
+  }
+  return starts;
+}
+
 function findPanSpans(
   digits: string,
   digitIndexes: number[],
 ): Array<{ start: number; end: number }> {
   const windows: Array<{ start: number; end: number }> = [];
-  for (let start: number = 0; start <= digits.length - 13; start++) {
+  for (const start of digitGroupStarts(digitIndexes)) {
+    if (start > digits.length - 13) {
+      break;
+    }
     const maxLen: number = Math.min(19, digits.length - start);
     for (let len: number = 13; len <= maxLen; len++) {
       if (isLuhnValid(digits.slice(start, start + len))) {
