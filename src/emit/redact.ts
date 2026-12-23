@@ -106,19 +106,58 @@ function walkObject(
   }
   seen.add(value);
   try {
-    const out: Record<string, unknown> = {};
+    const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(value)) {
+      const outKey: string = uniqueKey(out, safeRedactKey(key, filters));
       try {
         const child: unknown = (value as Record<string, unknown>)[key];
-        out[key] = walk(child, filters, key, seen);
+        setOwn(out, outKey, walk(child, filters, key, seen));
       } catch {
-        out[key] = '[unserializable]';
+        setOwn(out, outKey, '[unserializable]');
       }
     }
     return out;
   } finally {
     seen.delete(value);
   }
+}
+
+function safeRedactKey(key: string, filters: LoggerFilter[]): string {
+  try {
+    return redactKey(key, filters);
+  } catch {
+    return key;
+  }
+}
+
+function redactKey(key: string, filters: LoggerFilter[]): string {
+  if (filters.length === 0) {
+    return key;
+  }
+  const redacted: unknown = applyFilters(undefined, key, filters);
+  return typeof redacted === 'string' ? redacted : key;
+}
+
+function uniqueKey(out: Record<string, unknown>, key: string): string {
+  if (!Object.hasOwn(out, key)) {
+    return key;
+  }
+  let suffix: number = 2;
+  let candidate: string = `${key}_${suffix}`;
+  while (Object.hasOwn(out, candidate)) {
+    suffix += 1;
+    candidate = `${key}_${suffix}`;
+  }
+  return candidate;
+}
+
+function setOwn(out: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(out, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
 }
 
 function applyFilters(fieldName: string | undefined, value: unknown, filters: LoggerFilter[]): unknown {

@@ -101,6 +101,23 @@ describe('emit/redact', () => {
     expect(output.data).toBe('[unserializable]');
   });
 
+  it('keeps the original key when a key filter throws', () => {
+    const throwingOnPanKey = {
+      redact({ value }: { value?: unknown }): unknown {
+        if (value === '4111111111111111') {
+          throw new Error('boom');
+        }
+        return value;
+      },
+    };
+
+    const output = redactDeep({
+      data: { '4111111111111111': 'acct' },
+    }, [throwingOnPanKey]) as { data: Record<string, unknown> };
+
+    expect(output.data['4111111111111111']).toBe('acct');
+  });
+
   it('handles circular references without throwing', () => {
     const cycle: Record<string, unknown> = { avid: 'av_1' };
     cycle.self = cycle;
@@ -233,6 +250,50 @@ describe('emit/redact', () => {
     const output = redactDeep(input, []);
     expect(output).toEqual(input);
     expect(output).not.toBe(input);
+  });
+
+  it('redacts PAN object keys at the top level and when nested', () => {
+    const pan: string = '4111111111111111';
+    const output = redactDeep({
+      data: {
+        [pan]: 'acct',
+        nested: { [pan]: 'x' },
+      },
+    }, filters) as {
+      data: Record<string, unknown> & { nested: Record<string, unknown> };
+    };
+
+    expect(JSON.stringify(output)).not.toContain(pan);
+    expect(output.data['>>> REDACTED <<<']).toBe('acct');
+    expect(output.data.nested['>>> REDACTED <<<']).toBe('x');
+  });
+
+  it('keeps both entries when two PAN keys redact to the same text', () => {
+    const output = redactDeep({
+      data: {
+        '4111111111111111': 'first',
+        '4012888888881881': 'second',
+        '4222222222222': 'third',
+      },
+    }, filters) as { data: Record<string, unknown> };
+
+    const values: unknown[] = Object.values(output.data);
+    expect(values).toContain('first');
+    expect(values).toContain('second');
+    expect(values).toContain('third');
+    expect(JSON.stringify(output)).not.toContain('4111111111111111');
+    expect(JSON.stringify(output)).not.toContain('4012888888881881');
+    expect(JSON.stringify(output)).not.toContain('4222222222222');
+  });
+
+  it('does not let a __proto__ key replace the walked object prototype', () => {
+    const input: unknown = JSON.parse('{"__proto__":{"polluted":true},"ok":1}');
+    const output = redactDeep(input, filters) as { ok: number; polluted?: boolean };
+
+    expect(output.ok).toBe(1);
+    expect(output.polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(output)).not.toEqual({ polluted: true });
+    expect(Object.prototype).not.toHaveProperty('polluted');
   });
 
   it('preserves UUID-shaped awsRequestId and correlationId', () => {

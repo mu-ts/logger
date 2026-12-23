@@ -281,5 +281,21 @@ describe('LoggerService', () => {
       expect(LoggerService.getLevel()).toBe('info');
       expect(LoggerService.named('Widget').getLevel()).toBe('info');
     });
+
+    it.each(['constructor', '__proto__', 'Constructor'])(
+      'returns a working logger for inherited name %s',
+      (name: string) => {
+        const logger: Logger = LoggerService.named(name);
+        expect(logger.getLevel()).toBe('info');
+        expect(LoggerService.named(name)).toBe(logger);
+      },
+    );
+
+    it('honors LOG_LEVEL tokens named constructor and __proto__', () => {
+      vi.stubEnv('LOG_LEVEL', 'info;constructor warn;__proto__ debug;!constructor error');
+      LoggerService.resetFiltersForTests();
+      expect(LoggerService.named('constructor').getLevel()).toBe('error');
+      expect(LoggerService.named('__proto__').getLevel()).toBe('debug');
+    });
   });
 });

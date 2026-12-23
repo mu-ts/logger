@@ -9,6 +9,10 @@ import { Logger, LoggerConfig, LoggerFactory, LoggerFilter, LogLevelString } fro
 
 const KNOWN_LEVELS: ReadonlySet<string> = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
 
+function emptyRecord<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
 interface LoggerCacheIdentity {
   adornmentsJson: string;
   extraFilterCount: number | undefined;
@@ -22,9 +26,9 @@ interface LoggerCacheIdentity {
 export class LoggerService {
   private static readonly DEFAULT_LEVEL_NAME: string = 'default_level';
 
-  private static cache: Record<string, Logger> = {};
+  private static cache: Record<string, Logger> = emptyRecord<Logger>();
 
-  private static cacheIdentity: Record<string, LoggerCacheIdentity> = {};
+  private static cacheIdentity: Record<string, LoggerCacheIdentity> = emptyRecord<LoggerCacheIdentity>();
 
   private static defaultLevels: DefaultLevels | undefined;
 
@@ -100,18 +104,23 @@ export class LoggerService {
      */
     let { level } = options;
 
-    if (defaultLevels[`!${safeName}`]) level = defaultLevels[`!${safeName}`];
-    if (!level && defaultLevels[safeName]) level = defaultLevels[safeName];
+    const overrideKey: string = `!${safeName}`;
+    if (Object.hasOwn(defaultLevels, overrideKey)) level = defaultLevels[overrideKey];
+    if (!level && Object.hasOwn(defaultLevels, safeName)) level = defaultLevels[safeName];
     if (!level) level = defaultLevels[this.DEFAULT_LEVEL_NAME] || 'info';
 
     /**
      * *** LEVEL **** <------
      */
 
-    let logger: Logger | undefined = this.cache[safeName];
+    let logger: Logger | undefined = Object.hasOwn(this.cache, safeName)
+      ? this.cache[safeName]
+      : undefined;
 
     if (logger) {
-      const identity: LoggerCacheIdentity | undefined = this.cacheIdentity[safeName];
+      const identity: LoggerCacheIdentity | undefined = Object.hasOwn(this.cacheIdentity, safeName)
+        ? this.cacheIdentity[safeName]
+        : undefined;
       if (this.providedFiltersDiffer(identity, filters)) {
         throw new Error(
           `Logger '${name}' already exists; filters cannot change after the first named() call.`,
@@ -164,8 +173,8 @@ export class LoggerService {
   public static resetFiltersForTests(): void {
     this.filters = undefined;
     this.orgFiltersEnsured = false;
-    this.cache = {};
-    this.cacheIdentity = {};
+    this.cache = emptyRecord<Logger>();
+    this.cacheIdentity = emptyRecord<LoggerCacheIdentity>();
     this.loggerFactory = undefined;
     this.defaultLevels = undefined;
     resetSamplingForTests();
@@ -234,9 +243,9 @@ export class LoggerService {
     if (!this.defaultLevels) {
       const staticConfig: string = process.env.LOG_LEVEL || 'info';
       const configs: string[] = staticConfig.split(';').filter((level: string | undefined) => !!level);
-      this.defaultLevels = {
+      this.defaultLevels = Object.assign(emptyRecord<LogLevelString>(), {
         default_level: this.parseLevelToken(configs.shift()),
-      };
+      });
 
       for (const config of configs) {
         const [_levelName, _levelType]: string[] = config.split(' ');

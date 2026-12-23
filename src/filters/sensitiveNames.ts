@@ -68,7 +68,7 @@ const PRESIGNED_QUERY_TOKENS: ReadonlySet<string> = new Set([
 const QUERY_NAME_EXCEPTIONS: ReadonlySet<string> = new Set(['key']);
 
 export function normalizeSensitiveName(name: string): string {
-  return name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+  return name.normalize('NFKC').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 }
 
 export function isSensitiveFieldName(fieldName: string): boolean {

@@ -26,8 +26,6 @@ export class CreditCardLoggerFilter implements LoggerFilter {
   );
   /* eslint-enable sonarjs/regex-complexity */
 
-  private readonly SEPARATED_DIGITS: RegExp = /\d(?:[\s.,\u00a0]*\d){12,18}/g;
-
   public redact({ fieldName, value }: ToRedact): unknown {
     if (fieldName !== undefined) {
       const normalized: string = fieldName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -45,26 +43,135 @@ export class CreditCardLoggerFilter implements LoggerFilter {
       return value;
     }
 
-    const redacted: string = strValue
+    const scan: string = strValue.normalize('NFKC');
+    const redacted: string = scan
       .replace(this.CC_DIGITS, this.replaceValue)
       .replace(this.CC_HYPHEN_PAN, this.replaceValue)
       .replace(this.CC_SPACE_PAN, this.replaceValue)
       .replace(this.BANK_DIGITS, (match: string): string => (
         isLuhnValid(match) ? this.replaceValue : match
-      ))
-      .replace(this.SEPARATED_DIGITS, (match: string): string => {
-        const digits: string = match.replace(/[\s.,\u00a0]/g, '');
-        if (digits.length >= 13 && digits.length <= 19 && isLuhnValid(digits)) {
-          return this.replaceValue;
-        }
-        return match;
-      });
+      ));
+    const separated: string = redactSeparatedRuns(redacted, this.replaceValue);
 
-    if (redacted === strValue) {
+    if (separated === scan) {
       return value;
     }
-    return redacted;
+    return separated;
   }
+}
+
+const PAN_SEPARATOR: RegExp = /[\s.,:/\u00a0]/;
+
+function isDigit(char: string): boolean {
+  return char >= '0' && char <= '9';
+}
+
+/**
+ * Scan separator-joined digit runs with no 19-digit cap.
+ * A capped greedy regex can leave a slash PAN in the clear when extra digits sit in front.
+ */
+function redactSeparatedRuns(scan: string, replaceValue: string): string {
+  let out: string = '';
+  let i: number = 0;
+  while (i < scan.length) {
+    if (!isDigit(scan[i])) {
+      out += scan[i];
+      i += 1;
+      continue;
+    }
+
+    let j: number = i;
+    let lastDigit: number = i;
+    while (j < scan.length) {
+      if (isDigit(scan[j])) {
+        lastDigit = j;
+        j += 1;
+        continue;
+      }
+      if (PAN_SEPARATOR.test(scan[j])) {
+        j += 1;
+        continue;
+      }
+      break;
+    }
+
+    const run: string = scan.slice(i, lastDigit + 1);
+    out += redactSeparatedRun(run, replaceValue);
+    i = lastDigit + 1;
+  }
+  return out;
+}
+
+function redactSeparatedRun(run: string, replaceValue: string): string {
+  const digitIndexes: number[] = [];
+  for (let i: number = 0; i < run.length; i++) {
+    if (isDigit(run[i])) {
+      digitIndexes.push(i);
+    }
+  }
+
+  const digits: string = digitIndexes.map((index: number) => run[index]).join('');
+  if (digits.length < 13) {
+    return run;
+  }
+  if (digits.length <= 19 && isLuhnValid(digits)) {
+    return replaceValue;
+  }
+  // Bare runs of 13-19 digits already failed the whole-run Luhn gate.
+  // Window-scanning those would redact a substring of a non-card number.
+  if (!PAN_SEPARATOR.test(run) && digits.length <= 19) {
+    return run;
+  }
+
+  const spans: Array<{ start: number; end: number }> = findPanSpans(digits, digitIndexes);
+  if (spans.length === 0) {
+    return run;
+  }
+  return applySpans(run, spans, replaceValue);
+}
+
+function findPanSpans(
+  digits: string,
+  digitIndexes: number[],
+): Array<{ start: number; end: number }> {
+  const windows: Array<{ start: number; end: number }> = [];
+  for (let start: number = 0; start <= digits.length - 13; start++) {
+    const maxLen: number = Math.min(19, digits.length - start);
+    for (let len: number = 13; len <= maxLen; len++) {
+      if (isLuhnValid(digits.slice(start, start + len))) {
+        windows.push({ start, end: start + len - 1 });
+      }
+    }
+  }
+
+  const merged: Array<{ start: number; end: number }> = [];
+  for (const window of windows) {
+    const last: { start: number; end: number } | undefined = merged[merged.length - 1];
+    if (last !== undefined && window.start <= last.end) {
+      last.end = Math.max(last.end, window.end);
+      continue;
+    }
+    merged.push({ start: window.start, end: window.end });
+  }
+
+  return merged.map((window: { start: number; end: number }) => ({
+    start: digitIndexes[window.start],
+    end: digitIndexes[window.end],
+  }));
+}
+
+function applySpans(
+  run: string,
+  spans: Array<{ start: number; end: number }>,
+  replaceValue: string,
+): string {
+  let out: string = '';
+  let cursor: number = 0;
+  for (const span of spans) {
+    out += run.slice(cursor, span.start) + replaceValue;
+    cursor = span.end + 1;
+  }
+  return out + run.slice(cursor);
 }
 
 function isLuhnValid(digits: string): boolean {
