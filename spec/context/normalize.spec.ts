@@ -12,6 +12,16 @@ describe('context/requestContext normalize', () => {
     expect(normalized.correlationId).toBe('corr-1');
   });
 
+  it('bounds long context fields to 256 UTF-8 bytes', () => {
+    const normalized = normalizeRequestContextInput({
+      correlationId: 'c'.repeat(400),
+      traceId: 'é'.repeat(200),
+    });
+    expect(Buffer.byteLength(normalized.correlationId ?? '', 'utf8')).toBe(256);
+    expect(Buffer.byteLength(normalized.traceId ?? '', 'utf8')).toBeLessThanOrEqual(256);
+    expect((normalized.traceId ?? '').length).toBeLessThan(200);
+  });
+
   it('trims whitespace-only fields', () => {
     const normalized = normalizeRequestContextInput({
       service: '   ',

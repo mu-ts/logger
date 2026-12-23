@@ -61,4 +61,8 @@ describe('SensitiveNameLoggerFilter', () => {
   it('returns the value when fieldName is missing', () => {
     expect(filter.redact({ value: 'plain' })).toBe('plain');
   });
+
+  it('redacts a fullwidth password field name', () => {
+    expect(filter.redact({ fieldName: 'Ｐassword', value: 'PLACEHOLDER_SECRET' })).toBe('>>> REDACTED <<<');
+  });
 });

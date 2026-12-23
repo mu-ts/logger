@@ -73,7 +73,7 @@ Each phase ends in a check. npm `beta` is for pinned canaries. `latest` waits fo
 
 1. Tooling. **Done.** Vitest 5, ESLint 10, Node 24/26, trusted npm publish.
 2. Compact JSON, boot marker, `LOG_PRETTY`, `LOG_BOOT=0`. **Done.**
-3. Whole-tree redaction; org filters on by default. **Done.** Child inherits filters and adornments.
+3. Whole-tree redaction; org filters on by default. **Done.** Child inherits adornments and applies the org filters. Extra filters passed to the parent are not copied to the child.
 4. **Phase 3.5.** **Done.** Sealed redact-before-sink; denylist normalizer; Luhn-gated card digits; Buffer/`toJSON` handling; idempotent `named()`; adornment reserved keys. Pin `4.0.0-beta.1`.
 5. **Phase 3.6.** **Done.** Deprecate `@inOut` / `@duration`; `LOG_SAMPLE_RATE` and `LOG_MAX_BYTES`; ALC JSON guidance. Pin `4.0.0-beta.2`.
 6. **Phase 4.** **Done.** AsyncLocalStorage context via `MUTS.run()` / `MUTS.runFromLambda()`; optional `traceId`; request-level DEBUG sampling; context on every line. Pin `4.0.0-beta.3` (Lambda helper and `traceId` on beta.10).

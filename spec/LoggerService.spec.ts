@@ -151,6 +151,12 @@ describe('LoggerService', () => {
       expect(LoggerService.named('TestForFatal').getLevel()).toBe('fatal');
     });
 
+    it('lets a !name LOG_LEVEL token override a level set in code', () => {
+      vi.stubEnv('LOG_LEVEL', 'info;!ForcedLevel warn');
+      LoggerService.resetFiltersForTests();
+      expect(LoggerService.named({ name: 'ForcedLevel', level: 'debug' }).getLevel()).toBe('warn');
+    });
+
     it('should throw exception when name is missing', () => {
       expect(() => LoggerService.named({})).toThrow(
         'A named logger requires a name as a part of the LoggerConfig.',
@@ -274,6 +280,22 @@ describe('LoggerService', () => {
       LoggerService.resetFiltersForTests();
       expect(LoggerService.getLevel()).toBe('info');
       expect(LoggerService.named('Widget').getLevel()).toBe('info');
+    });
+
+    it.each(['constructor', '__proto__', 'Constructor'])(
+      'returns a working logger for inherited name %s',
+      (name: string) => {
+        const logger: Logger = LoggerService.named(name);
+        expect(logger.getLevel()).toBe('info');
+        expect(LoggerService.named(name)).toBe(logger);
+      },
+    );
+
+    it('honors LOG_LEVEL tokens named constructor and __proto__', () => {
+      vi.stubEnv('LOG_LEVEL', 'info;constructor warn;__proto__ debug;!constructor error');
+      LoggerService.resetFiltersForTests();
+      expect(LoggerService.named('constructor').getLevel()).toBe('error');
+      expect(LoggerService.named('__proto__').getLevel()).toBe('debug');
     });
   });
 });
